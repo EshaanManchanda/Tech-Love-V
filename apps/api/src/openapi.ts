@@ -326,6 +326,16 @@ export const openApiSpec = {
     },
     "/api/admin/feature-flags/{id}/toggle": { post: { summary: "Enable/disable a feature flag", tags: ["Admin"], security: [cookieAuth], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "OK" } } } },
 
+    "/api/admin/sites": { get: { summary: "List Free-plugin sites that opted in to the usage ping (?status=active|deactivated)", tags: ["Admin"], security: [cookieAuth], responses: { "200": { description: "OK" } } } },
+    "/api/sites/ping": {
+      post: {
+        summary: "Free plugin: opt-in usage ping (unauthenticated, rate-limited 30/min)",
+        tags: ["Plugin (unauthenticated)"],
+        description: "Sent by Certificate-Generator includes/Admin/usage-optin.php only after the site admin clicks Allow. Upserts by normalized site_url; event \"optout\" deletes the record. The client IP is not stored.",
+        requestBody: { content: { "application/json": { schema: { properties: { event: { enum: ["activated", "ping", "deactivated", "optout"] }, site_url: {}, site_name: {}, admin_email: {}, plugin_version: {}, wp_version: {}, php_version: {}, locale: {}, timezone: {}, multisite: {}, pro_active: {}, certificate_count: {}, integrations: {} } } } } },
+        responses: { "200": { description: "OK" }, "400": { description: "Invalid payload" } },
+      },
+    },
     "/api/payments/activate-remote": {
       post: {
         summary: "Plugin: activate a site, taking a seat (unauthenticated, rate-limited 60/min per the doc's design)",

@@ -26,6 +26,7 @@ import { organizationsRouter } from "./routes/organizations.js";
 import { plansRouter } from "./routes/plans.js";
 import { pluginLicenseRouter } from "./routes/pluginLicense.js";
 import { productsRouter } from "./routes/products.js";
+import { sitesRouter } from "./routes/sites.js";
 import { stripeWebhookRouter } from "./routes/stripeWebhook.js";
 import { subscriptionsRouter } from "./routes/subscriptions.js";
 import { supportRouter } from "./routes/support.js";
@@ -72,6 +73,8 @@ export function createApp() {
 
   const licenseLimiter = rateLimit({ windowMs: 60_000, limit: 60 });
   app.use("/api/payments", licenseLimiter, pluginLicenseRouter);
+  // Free plugin's opt-in usage ping (one per site per week; generous for shared IPs).
+  app.use("/api/sites", rateLimit({ windowMs: 60_000, limit: 30 }), sitesRouter);
   // Each sync calls the Lemon Squeezy API.
   app.use("/api/billing/sync", rateLimit({ windowMs: 60_000, limit: 3 }));
 

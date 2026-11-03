@@ -10,6 +10,7 @@ import { FeatureFlag } from "../models/FeatureFlag.js";
 import { License } from "../models/License.js";
 import { Plan } from "../models/Plan.js";
 import { Product } from "../models/Product.js";
+import { SiteInstall } from "../models/SiteInstall.js";
 import { Subscription } from "../models/Subscription.js";
 import { User } from "../models/User.js";
 import { enqueueEmail } from "../queues/emailQueue.js";
@@ -35,6 +36,13 @@ adminRouter.get("/customers", async (req, res) => {
   }
   const customers = await User.find(filter).select("-password_hash").lean();
   res.json(customers);
+});
+
+// Sites running the Free plugin that opted in to the usage ping, newest activity first.
+adminRouter.get("/sites", async (req, res) => {
+  const filter: Record<string, unknown> = {};
+  if (req.query.status === "active" || req.query.status === "deactivated") filter.status = req.query.status;
+  res.json(await SiteInstall.find(filter).sort({ last_seen: -1 }).limit(1000).lean());
 });
 
 const passwordModeSchema = z
