@@ -34,7 +34,9 @@ function hasScreenshot(file: string) {
   return fs.existsSync(path.join(process.cwd(), "public/marketing", file));
 }
 
-export function Screenshot({ file, alt }: { file: string; alt: string }) {
+/** `priority` for the above-the-fold image only: it is the page's largest paint. */
+/** `fit="contain"` shows a square image (e.g. a badge) whole instead of cropping it to the frame. */
+export function Screenshot({ file, alt, priority = false, fit = "cover" }: { file: string; alt: string; priority?: boolean; fit?: "cover" | "contain" }) {
   const exists = hasScreenshot(file);
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -45,7 +47,7 @@ export function Screenshot({ file, alt }: { file: string; alt: string }) {
       </div>
       <div className="relative aspect-[16/10] w-full bg-slate-50">
         {exists ? (
-          <Image src={`/marketing/${file}`} alt={alt} fill sizes="(min-width: 640px) 50vw, 100vw" className="object-cover object-top" />
+          <Image src={`/marketing/${file}`} alt={alt} fill sizes="(min-width: 640px) 50vw, 100vw" className={fit === "contain" ? "object-contain p-4" : "object-cover object-top"} priority={priority} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-200 text-slate-400">
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>

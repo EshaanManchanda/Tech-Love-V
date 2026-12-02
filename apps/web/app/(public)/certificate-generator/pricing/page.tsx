@@ -14,6 +14,7 @@ import { CheckoutConsent } from "@/components/legal-page";
 import { CouponField } from "@/components/coupon-field";
 import { formatPrice } from "@/lib/price";
 
+import { BILLING_FAQS } from "@/lib/faqs";
 interface PlanCompareResponse {
   plans: PlanCopy[];
   features: FeatureRow[];
@@ -21,15 +22,7 @@ interface PlanCompareResponse {
 
 type Cycle = "monthly" | "yearly";
 
-const faqs = [
-  { q: "Is the free plugin really unlimited?", a: "Yes. The free Certificate Generator has no caps on certificates, emails, CSV imports or templates, needs no license key and never contacts our license server. You can download it without an account." },
-  { q: "What does Pro add?", a: "Pro is a small add-on plugin installed next to the free one. It auto-issues certificates from Tutor LMS, LearnDash, LifterLMS, Sensei LMS, LearnPress and WooCommerce (including past completions), and adds a REST API with scoped keys and bulk jobs, signed webhooks, n8n / Zapier templates on an Automation page, WhatsApp delivery, custom .ttf font upload, the school bulk ZIP shortcode and priority support." },
-  { q: "Do I need the free plugin to use Pro?", a: "Yes. Install and activate Certificate Generator (free) first, then upload the Pro add-on from your dashboard's Downloads page and activate your license key under Settings → License." },
-  { q: "How many sites can one license activate?", a: "Pro activates 1 site; Business activates up to 5. Deactivate a site from your dashboard to free up a slot. The free plugin works on any number of sites." },
-  { q: "Can I cancel or change my plan anytime?", a: "Yes. Use Manage Billing on your dashboard to open the Lemon Squeezy customer portal and update or cancel your subscription. If Pro lapses, the free plugin keeps working with all your certificates." },
-  { q: "Monthly or yearly?", a: "Pro is ₹249/month or ₹2,499/year — the yearly plan saves about two months." },
-  { q: "How do I pay?", a: "Checkout is run by Lemon Squeezy, our merchant of record. You pay in Indian rupees, and Lemon Squeezy emails you the invoice." },
-];
+const faqs = BILLING_FAQS;
 
 function cell(value: boolean | string) {
   if (value === true) return <span className="text-brand-600">✓</span>;

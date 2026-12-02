@@ -5,6 +5,7 @@ import { API_URL } from "@/lib/api";
 import { CG_DOCS } from "@/lib/cg-docs";
 import { YOUTUBE_PLAYLIST } from "@/lib/site";
 
+import { USAGE_FAQS } from "@/lib/faqs";
 export const metadata: Metadata = {
   title: "Certificate Generator Documentation",
   description: "Documentation for Certificate Generator for WordPress: installation, templates, CSV import, bulk send, QR verification, serial numbers, events, analytics, shortcodes and REST API.",
@@ -38,14 +39,7 @@ const features = [
   "Pro: LMS / WooCommerce auto-issue, REST API, signed webhooks, n8n / Zapier, WhatsApp",
 ];
 
-const faqs = [
-  { q: "Can I send certificates to teachers and schools too, not just students?", a: "Yes — the bulk send page lets you choose the entity type before filtering, and each entity type has its own email template." },
-  { q: "Will re-sending skip students who already received their certificate?", a: "Yes — \"Skip already sent\" (checked by default) checks the email log and skips recipients with a sent entry for their certificate." },
-  { q: "Can I use a Gmail account to send emails?", a: "Yes, but Gmail requires an App Password. In WP Mail SMTP, choose Gmail as the mailer, use smtp.gmail.com on port 587, and your App Password." },
-  { q: "How do I change the certificate PDF design?", a: "Edit the template — upload a new background and reposition fields. Future PDFs use the new design; already-generated PDFs are unchanged." },
-  { q: "Can students verify their certificate online?", a: "Yes — every certificate's QR code links to a public verification page, and visitors can also search by serial number or email." },
-  { q: "Is the plugin multisite compatible?", a: "It's designed for single-site use. The free plugin works on any number of sites; a Pro license activates 1 site and Business up to 5." },
-];
+const faqs = USAGE_FAQS;
 
 export default async function DocsPage() {
   const version = await getCurrentVersion();
