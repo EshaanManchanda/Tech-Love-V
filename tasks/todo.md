@@ -3,7 +3,7 @@
 ## Phase 1: Code (local)
 - [x] **T1 Store plugin ZIPs in GridFS.** Adds `zipStorage.ts`, makes `zip_path` optional, and adds `zip_file_id`. Uploads and both download routes use it. Tests cover upload→download returning identical bytes, legacy `zip_path`, a missing file → 404, and the Pro check still running.
   - Verify: `npm run test:api`, `npm run build -w apps/api`, manual upload/download in local admin.
-- [ ] **T2 `migrate-zips-to-gridfs.ts` script.** Dry run by default; `--apply` writes. Idempotent, keeps `zip_path`, reports size against the 512 MB cap. Adds the `migrate:zips` npm script.
+- [x] **T2 `migrate-zips-to-gridfs.ts` script.** Dry run by default; `--apply` writes. Idempotent, keeps `zip_path`, reports size against the 512 MB cap. Adds the `migrate:zips` npm script.
   - Verify: local dry run changes nothing → apply migrates → second apply changes 0.
 - [ ] **T3 Render runtime.** `scripts/render-start.sh` (trap + `wait -n`), API SIGTERM shutdown, `render.yaml`, `engines.node 20.x`.
   - Verify: both processes boot, `/health` responds, TERM stops both cleanly, killing the worker makes the script exit non-zero.

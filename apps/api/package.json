@@ -10,6 +10,7 @@
     "stripe:setup-prices": "tsx src/scripts/create-stripe-prices.ts",
     "seed:plans": "tsx src/scripts/seed-plans.ts",
     "migrate:product-versions": "tsx src/scripts/migrate-product-versions.ts",
+    "migrate:zips": "tsx src/scripts/migrate-zips-to-gridfs.ts",
     "set-user-role": "tsx src/scripts/set-user-role.ts"
   },
   "dependencies": {
