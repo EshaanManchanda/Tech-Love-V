@@ -4,6 +4,7 @@ import { License } from "../models/License.js";
 import { signDownloadToken, verifyDownloadToken } from "../services/authService.js";
 import { activateSite, checkLicense, checkSite, deactivateSite, recordUsage, type PlanLimits } from "../services/licenseService.js";
 import { currentVersion } from "./downloads.js";
+import { sendZip } from "../services/zipStorage.js";
 
 export const pluginLicenseRouter = Router();
 
@@ -85,9 +86,7 @@ pluginLicenseRouter.get("/download", async (req, res) => {
 
   const version = await currentVersion(license.product, "pro");
   if (!version) return res.status(404).json({ success: false, message: "Plugin package not available." });
-  res.download(version.zip_path, version.zip_filename, (err) => {
-    if (err && !res.headersSent) res.status(404).json({ success: false, message: "Plugin package not available." });
-  });
+  await sendZip(res, version, { success: false, message: "Plugin package not available." });
 });
 
 // POST /api/payments/verify-license — read-only parity endpoint (not yet called by the plugin, kept for CG_Backend_API::verify_license())

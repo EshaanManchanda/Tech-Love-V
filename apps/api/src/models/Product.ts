@@ -6,7 +6,10 @@ export interface ProductVersion {
   edition: "free" | "pro";
   changelog?: string;
   zip_filename: string;
-  zip_path: string;
+  /** GridFS file id (bucket "plugin_zips"); every upload since the move to Render has one. */
+  zip_file_id?: Types.ObjectId;
+  /** Legacy: absolute path on the old VPS disk, for versions uploaded before GridFS. */
+  zip_path?: string;
   file_size: number;
   released_at: Date;
   is_current: boolean;
@@ -29,7 +32,8 @@ const productVersionSchema = new Schema<ProductVersion>({
   edition: { type: String, enum: ["free", "pro"], default: "free" },
   changelog: String,
   zip_filename: { type: String, required: true },
-  zip_path: { type: String, required: true },
+  zip_file_id: { type: Schema.Types.ObjectId },
+  zip_path: String,
   file_size: { type: Number, required: true },
   released_at: { type: Date, default: Date.now },
   is_current: { type: Boolean, default: false },

@@ -1,8 +1,3 @@
-import { randomUUID } from "node:crypto";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
@@ -11,17 +6,10 @@ import { Plan } from "../models/Plan.js";
 import { Product } from "../models/Product.js";
 import { audit } from "../services/auditService.js";
 import { getLsStoreCurrency, getLsVariant } from "../services/payments/lemonsqueezy.provider.js";
+import { deleteZip, saveZip } from "../services/zipStorage.js";
 
 export const adminProductsRouter = Router();
 adminProductsRouter.use(requireAuth, requireAdmin);
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Same idea as TEST_MONGODB_URI in __tests__/setup.ts — tests must not write
-// into the real public/downloads directory a production deploy would serve from.
-const downloadsDir =
-  process.env.NODE_ENV === "test"
-    ? path.join(os.tmpdir(), "clp-test-downloads")
-    : path.join(__dirname, "..", "..", "public", "downloads", "products");
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -283,11 +271,7 @@ adminProductsRouter.post("/:id/versions", uploadZip, async (req, res) => {
   const product = await Product.findById(req.params.id);
   if (!product) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Product not found." } });
 
-  const productDir = path.join(downloadsDir, product.slug);
-  fs.mkdirSync(productDir, { recursive: true });
-  const zipFilename = `${randomUUID()}.zip`;
-  const zipPath = path.join(productDir, zipFilename);
-  fs.writeFileSync(zipPath, req.file.buffer);
+  const zipFileId = await saveZip(req.file.buffer, req.file.originalname);
 
   const isCurrent = parsed.data.is_current !== "false"; // default true — a freshly uploaded version is usually meant to go live
   if (isCurrent) {
@@ -299,12 +283,17 @@ adminProductsRouter.post("/:id/versions", uploadZip, async (req, res) => {
     edition: parsed.data.edition,
     changelog: parsed.data.changelog,
     zip_filename: req.file.originalname,
-    zip_path: zipPath,
+    zip_file_id: zipFileId,
     file_size: req.file.size,
     released_at: new Date(),
     is_current: isCurrent,
   } as never);
-  await product.save();
+  try {
+    await product.save();
+  } catch (err) {
+    await deleteZip(zipFileId).catch(() => {}); // don't leave an orphaned ZIP behind a failed save
+    throw err;
+  }
 
   await audit({
     actorId: req.user!.id,

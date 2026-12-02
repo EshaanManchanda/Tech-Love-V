@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { requireAuth } from "../middleware/auth.js";
 import { License } from "../models/License.js";
 import { Product } from "../models/Product.js";
+import { sendZip } from "../services/zipStorage.js";
 
 export const downloadsRouter = Router();
 
@@ -58,9 +59,5 @@ downloadsRouter.get("/plugin/info", requireEditionAccess, async (req, res) => {
 downloadsRouter.get("/plugin", requireEditionAccess, async (req, res) => {
   const version = await currentVersion(resolveSlug(req), resolveEdition(req));
   if (!version) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Plugin package not available." } });
-  res.download(version.zip_path, version.zip_filename, (err) => {
-    if (err && !res.headersSent) {
-      res.status(404).json({ error: { code: "NOT_FOUND", message: "Plugin package not available." } });
-    }
-  });
+  await sendZip(res, version, { error: { code: "NOT_FOUND", message: "Plugin package not available." } });
 });

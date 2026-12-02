@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
@@ -68,6 +69,49 @@ describe("admin products CRUD", () => {
     const publicDetail = await request(app).get(`/api/products/${slug}`);
     expect(publicDetail.status).toBe(200);
     expect(publicDetail.body.current_version).toBe("1.0.0");
+  });
+
+  // The API's disk is wiped on every Render deploy, so uploaded ZIPs live in Mongo (GridFS), not on disk.
+  it("stores the uploaded zip in the database and downloads the exact same bytes", async () => {
+    const slug = `gridfs-test-${Date.now()}`;
+    const product = await adminAgent.post("/api/admin/products").send({ name: "GridFS Test", slug });
+    const bytes = Buffer.from("PK\u0003\u0004 real-ish zip bytes \u0000ÿ");
+
+    const upload = await adminAgent
+      .post(`/api/admin/products/${product.body._id}/versions`)
+      .field("version", "2.0.0")
+      .attach("file", bytes, "my-plugin-2.0.0.zip");
+    expect(upload.status).toBe(201);
+
+    const stored = (await Product.findOne({ slug }).lean())!.versions[0];
+    expect(stored.zip_file_id).toBeDefined();
+    expect(stored.zip_path).toBeUndefined();
+
+    const download = await request(app)
+      .get(`/api/downloads/plugin?product=${slug}`)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(download.status).toBe(200);
+    expect(download.headers["content-type"]).toBe("application/zip");
+    expect(download.headers["content-disposition"]).toContain("my-plugin-2.0.0.zip");
+    expect(Buffer.compare(download.body as Buffer, bytes)).toBe(0);
+  });
+
+  it("returns 404 when a version's stored zip has gone missing", async () => {
+    const slug = `gridfs-missing-${Date.now()}`;
+    await Product.create({
+      name: "Missing",
+      slug,
+      versions: [{ version: "1.0.0", zip_filename: "gone.zip", zip_file_id: new Types.ObjectId(), file_size: 1, is_current: true }],
+    });
+
+    const res = await request(app).get(`/api/downloads/plugin?product=${slug}`);
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
   });
 
   it("rejects a non-zip upload", async () => {
