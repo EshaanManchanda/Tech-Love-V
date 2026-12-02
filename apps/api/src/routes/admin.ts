@@ -232,6 +232,7 @@ adminRouter.post("/customers/:id/reset-password", async (req, res) => {
 });
 
 const LICENSE_STATUSES = ["active", "expired", "cancelled", "suspended"] as const;
+const LEGACY_LICENSE_PRODUCT = "certificate-generator"; // License.product's schema default
 
 adminRouter.get("/licenses", async (req, res) => {
   const parsed = parseList(req, ["created_at", "expires_at", "plan", "product"], "created_at");
@@ -254,7 +255,9 @@ adminRouter.get("/licenses", async (req, res) => {
   if (extra.data.status === "active") and.push({ status: "active", expires_at: { $gte: today } });
   else if (extra.data.status === "expired") and.push({ $or: [{ status: "expired" }, { status: "active", expires_at: { $lt: today } }] });
   else if (extra.data.status) and.push({ status: extra.data.status });
-  if (extra.data.product) and.push({ product: extra.data.product });
+  // Licenses from before multi-product licensing have no product field; the schema default (Certificate Generator) is theirs.
+  if (extra.data.product === LEGACY_LICENSE_PRODUCT) and.push({ $or: [{ product: LEGACY_LICENSE_PRODUCT }, { product: { $exists: false } }] });
+  else if (extra.data.product) and.push({ product: extra.data.product });
   if (extra.data.plan) and.push({ plan: extra.data.plan });
   if (extra.data.flagged) and.push({ flagged: true });
   if (extra.data.type === "trial") and.push({ license_type: "trial" });
@@ -277,6 +280,7 @@ adminRouter.get("/licenses", async (req, res) => {
   for (const a of activations) sitesBy.set(String(a.license_id), [...(sitesBy.get(String(a.license_id)) ?? []), a]);
   const items = licenses.map((license) => ({
     ...withEffectiveStatus(license),
+    product: license.product ?? LEGACY_LICENSE_PRODUCT,
     activations: (sitesBy.get(String(license._id)) ?? []).map(({ license_id: _omit, ...a }) => a),
   }));
 

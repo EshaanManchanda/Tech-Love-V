@@ -136,6 +136,16 @@ describe("GET /api/admin/licenses", () => {
     expect(csv.text).not.toContain("PRO-LAPSED");
   });
 
+  it("a license saved before multi-product licensing counts as Certificate Generator", async () => {
+    const u = await makeCustomer("Old", "old@example.com");
+    await License.collection.insertOne({ license_key: "CG-OLD", user_id: u._id, plan: "pro", status: "active", activation_limit: 1, expires_at: isoDate(10), created_at: new Date() });
+    await License.create({ license_key: "DT-NEW", user_id: u._id, product: "dynamic-tags", plan: "pro", activation_limit: 1, expires_at: isoDate(10) });
+
+    const cg = await admin.get("/api/admin/licenses?page=1&product=certificate-generator");
+    expect(cg.body.items.map((l: { license_key: string; product: string }) => [l.license_key, l.product])).toEqual([["CG-OLD", "certificate-generator"]]);
+    expect((await admin.get("/api/admin/licenses?page=1&product=dynamic-tags")).body.total).toBe(1);
+  });
+
   it("rejects an unknown status", async () => {
     expect((await admin.get("/api/admin/licenses?page=1&status=anything")).status).toBe(400);
   });
