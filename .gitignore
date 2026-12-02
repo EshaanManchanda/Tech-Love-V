@@ -9,3 +9,4 @@ build/
 
 # Uploaded plugin zips (admin Products CMS) — runtime data, not source; never tracked
 apps/api/public/downloads/
+*.tsbuildinfo

@@ -7,7 +7,7 @@
   - Verify: local dry run changes nothing → apply migrates → second apply changes 0.
 - [x] **T3 Docker images.** Root `Dockerfile` with targets `server` (API and worker, built by Render) and `web`; Compose `app` profile; `scripts/start-server.sh`; API SIGTERM shutdown; `render.yaml` with `runtime: docker`.
   - Verify: both images build, the Compose stack serves :3000 and :4000 and the worker starts, SIGTERM is clean, and a dead process exits the container non-zero.
-- [ ] **T4 Vercel cleanup.** Untrack `tsconfig.tsbuildinfo`, gitignore `*.tsbuildinfo`, add `apps/web/vercel.json` with `ignoreCommand`.
+- [x] **T4 Vercel cleanup.** Untrack `tsconfig.tsbuildinfo`, gitignore `*.tsbuildinfo`, add `apps/web/vercel.json` with `ignoreCommand`.
   - Verify: `npm run build -w apps/web`.
 
 ### Checkpoint A
