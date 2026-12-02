@@ -5,8 +5,8 @@
   - Verify: `npm run test:api`, `npm run build -w apps/api`, manual upload/download in local admin.
 - [x] **T2 `migrate-zips-to-gridfs.ts` script.** Dry run by default; `--apply` writes. Idempotent, keeps `zip_path`, reports size against the 512 MB cap. Adds the `migrate:zips` npm script.
   - Verify: local dry run changes nothing → apply migrates → second apply changes 0.
-- [ ] **T3 Render runtime.** `scripts/render-start.sh` (trap + `wait -n`), API SIGTERM shutdown, `render.yaml`, `engines.node 20.x`.
-  - Verify: both processes boot, `/health` responds, TERM stops both cleanly, killing the worker makes the script exit non-zero.
+- [x] **T3 Docker images.** Root `Dockerfile` with targets `server` (API and worker, built by Render) and `web`; Compose `app` profile; `scripts/start-server.sh`; API SIGTERM shutdown; `render.yaml` with `runtime: docker`.
+  - Verify: both images build, the Compose stack serves :3000 and :4000 and the worker starts, SIGTERM is clean, and a dead process exits the container non-zero.
 - [ ] **T4 Vercel cleanup.** Untrack `tsconfig.tsbuildinfo`, gitignore `*.tsbuildinfo`, add `apps/web/vercel.json` with `ignoreCommand`.
   - Verify: `npm run build -w apps/web`.
 

@@ -1,0 +1,48 @@
+# Render Blueprint: Dashboard > New > Blueprint > this repo.
+# One free web service running api + worker from the repo-root Dockerfile (default target: server).
+# Web stays on Vercel. Secrets are `sync: false`: Render asks for them when the Blueprint is created.
+services:
+  - type: web
+    name: clp-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - apps/api/**
+        - apps/worker/**
+        - scripts/start-server.sh
+        - Dockerfile
+        - package-lock.json
+        - render.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_URL
+        value: https://techlovev.in
+      - key: COOKIE_DOMAIN
+        value: .techlovev.in
+      - key: PAYMENT_PROVIDER
+        value: lemonsqueezy
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: LEMONSQUEEZY_API_KEY
+        sync: false
+      - key: LEMONSQUEEZY_STORE_ID
+        sync: false
+      - key: LEMONSQUEEZY_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

@@ -29,7 +29,7 @@
 ## Dependency graph
 ```
 T1 GridFS ZIP storage ──► T2 legacy-ZIP migration script ──┐
-T3 Render runtime (start script, render.yaml) ─────────────┼─► T5 Render service live (staging URL)
+T3 Docker images + render.yaml ────────────────────────────┼─► T5 Render service live (staging URL)
 T4 Vercel cleanup (independent)                            │        ├─► T6 keep-awake ping
                                                            └────────┴─► T7 prod ZIP migration ─► T8 DNS cutover ─► T9 docs + VPS retirement
 ```
@@ -66,24 +66,18 @@ T4 Vercel cleanup (independent)                            │        ├─► 
 - Add an npm script `migrate:zips`.
 - **Accept when:** on local Docker Mongo, a dry run changes nothing, `--apply` migrates, and a second `--apply` changes 0 versions.
 
-**T3: Render runtime (S)**
-- Add `scripts/render-start.sh`:
-  - It starts `node apps/worker/dist/index.js` and `node apps/api/dist/index.js`.
-  - `trap` forwards SIGTERM to both.
-  - `wait -n` exits if either process dies, so Render restarts the instance.
-- `apps/api/src/index.ts`: on SIGTERM, close the HTTP server, then disconnect Mongoose. The worker already handles SIGTERM.
-- Add `render.yaml` at the repo root, as a single free web service:
-  - Region singapore.
-  - Build: `npm ci --include=dev && npm run build -w apps/api && npm run build -w apps/worker`.
-  - Start: `bash scripts/render-start.sh`.
-  - `healthCheckPath: /health`.
-  - `buildFilter` on `apps/api/**`, `apps/worker/**`, `package-lock.json` and `render.yaml`.
-  - Secrets set to `sync: false`.
-- Add `"engines": { "node": "20.x" }` to the root `package.json`.
+**T3: Docker images, used by Render and local Compose (M)** *(changed 2026-12-02 at your request: "make a docker container for web, api, worker")*
+- One `Dockerfile` at the repo root with two images:
+  - `server` is the default target and the one Render builds. It runs `scripts/start-server.sh`, which starts the API and the worker, forwards SIGTERM to both, and exits non-zero if either one dies.
+  - `web` is a Next.js standalone build, used only when `NEXT_OUTPUT=standalone`. Vercel keeps building normally.
+- `docker-compose.yml`: the existing `mongo` and `redis` services are unchanged. A new `app` profile runs `api`, `worker` and `web` as separate containers. `web` uses `network_mode: service:api`, so its server-side calls to `localhost:4000` reach the API.
+- `apps/api/src/index.ts`: on SIGTERM, close the HTTP server, then disconnect Mongoose.
+- `render.yaml`: one free web service with `runtime: docker`, region singapore, `healthCheckPath: /health`, a `buildFilter`, and secrets set to `sync: false`.
+- The image pins the Node version (node:24-bookworm-slim), so the root `engines` entry is dropped.
 - **Accept when:**
-  - In Git Bash with Docker Mongo and Redis running, the start script brings up both processes and `curl localhost:4000/health` responds.
-  - `kill -TERM` stops both cleanly.
-  - Killing the worker makes the script exit non-zero.
+  - Both images build.
+  - `docker compose --profile app up` serves the web app on :3000 and the API `/health` on :4000, and the worker log shows it started.
+  - In the `server` image, both processes start, SIGTERM stops both, and killing one exits the container non-zero.
 
 **T4: Vercel cleanup (XS)**
 - Untrack `apps/web/tsconfig.tsbuildinfo` and add `*.tsbuildinfo` to `.gitignore`.
@@ -143,6 +137,6 @@ T4 Vercel cleanup (independent)                            │        ├─► 
 | Worker crashes while the API stays up | `wait -n` makes the instance exit, and Render restarts it. |
 
 ## Verification summary
-- **Local:** `npm run test:api`, `npm test -w apps/worker`, builds for api, worker and web, and the start-script checks in T3.
+- **Local:** `npm run test:api`, `npm test -w apps/worker`, builds for api, worker and web, and the Docker and Compose checks in T3.
 - **Staging:** the curl checks in T5.
 - **Production:** the T8 smoke test and the `DEPLOY.md` §Verify curl list (robots, sitemap, crawler user agents).

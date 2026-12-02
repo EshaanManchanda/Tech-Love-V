@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.local.example
+**/*.tsbuildinfo
+**/*.log
+.git
+apps/api/public/downloads
+marketing-site/screenshots
+tasks
+docs
+*.png
+!apps/web/**/*.png

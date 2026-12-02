@@ -1,4 +1,5 @@
 import "dotenv/config";
+import mongoose from "mongoose";
 import { createApp } from "./app.js";
 import { connectDb } from "./db.js";
 import { logger } from "./logger.js";
@@ -14,8 +15,12 @@ const port = process.env.PORT ?? 4000;
 
 connectDb(process.env.MONGODB_URI ?? "mongodb://localhost:27017/certificate-license-platform")
   .then(() => {
-    createApp().listen(port, () => {
+    const server = createApp().listen(port, () => {
       logger.info(`API listening on http://localhost:${port}`);
+    });
+    // Render/Docker send SIGTERM on every deploy: finish in-flight requests, then close Mongo.
+    process.once("SIGTERM", () => {
+      server.close(() => mongoose.disconnect().finally(() => process.exit(0)));
     });
   })
   .catch((err) => {

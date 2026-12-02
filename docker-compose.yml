@@ -1,3 +1,8 @@
+# Local only. Production: web on Vercel, api + worker on Render (render.yaml), data on Atlas + cloud Redis.
+#
+#   docker compose up -d mongo redis          # just the databases, for `npm run dev:*` (unchanged)
+#   docker compose --profile app up --build   # the whole stack from the production images:
+#                                             #   web http://localhost:3000, api http://localhost:4000
 services:
   mongo:
     image: mongo:7
@@ -12,6 +17,48 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+
+  api:
+    profiles: [app]
+    build: { context: ., target: server }
+    image: clp-server
+    command: ["node", "apps/api/dist/index.js"]
+    environment: &server-env
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongo:27017/certificate-license-platform
+      REDIS_URL: redis://redis:6379
+      APP_URL: http://localhost:3000
+      # Local-only defaults; never reuse these anywhere real.
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-docker-access-secret}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-docker-refresh-secret}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-lemonsqueezy}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+    ports:
+      - "4000:4000"
+      - "3000:3000" # web shares this container's network (see web below)
+    depends_on: [mongo, redis]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 5
+
+  worker:
+    profiles: [app]
+    image: clp-server
+    command: ["node", "apps/worker/dist/index.js"]
+    environment: *server-env
+    depends_on:
+      api: { condition: service_started } # api builds the shared clp-server image
+
+  web:
+    profiles: [app]
+    build: { context: ., target: web }
+    # The web app's server side (middleware, admin layout, product pages) calls the same
+    # NEXT_PUBLIC_API_URL the browser uses (http://localhost:4000). Sharing the api container's
+    # network makes that localhost reach the api here too, with no code change.
+    network_mode: service:api
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   mongo_data:
