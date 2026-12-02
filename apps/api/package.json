@@ -11,7 +11,8 @@
     "seed:plans": "tsx src/scripts/seed-plans.ts",
     "migrate:product-versions": "tsx src/scripts/migrate-product-versions.ts",
     "migrate:zips": "tsx src/scripts/migrate-zips-to-gridfs.ts",
-    "set-user-role": "tsx src/scripts/set-user-role.ts"
+    "set-user-role": "tsx src/scripts/set-user-role.ts",
+    "backfill:payments": "tsx src/scripts/backfill-ls-payments.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
