@@ -252,9 +252,13 @@ export const CG_FEATURES: CgFeature[] = [
         paragraphs: [
           "Drop [certificate_generator_student_search], [certificate_generator_teacher_search] or [certificate_generator_school_search] onto any page and recipients can look up their certificates by email (schools by name and place). Results include an Add to LinkedIn button.",
           "[certificate_generator_my_certificates] lets recipients sign in with an emailed link (no account needed) to download, share and choose whether their name shows on the verify page.",
-          "With Pro, [school_bulk_certificate_download] lets a school download all of its certificates as a ZIP from the front end.",
         ],
         screenshot: "search-shortcode-frontend.png",
+      },
+      {
+        h2: "One ZIP for a whole school (Pro)",
+        paragraphs: ["With Pro, [school_bulk_certificate_download] lets a school download all of its certificates as a ZIP from the front end, or each one as a PDF."],
+        screenshot: "cert-download-zip.png",
       },
     ],
     docs: [
