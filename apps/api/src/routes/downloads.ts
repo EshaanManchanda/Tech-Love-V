@@ -59,5 +59,5 @@ downloadsRouter.get("/plugin/info", requireEditionAccess, async (req, res) => {
 downloadsRouter.get("/plugin", requireEditionAccess, async (req, res) => {
   const version = await currentVersion(resolveSlug(req), resolveEdition(req));
   if (!version) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Plugin package not available." } });
-  await sendZip(res, version, { error: { code: "NOT_FOUND", message: "Plugin package not available." } });
+  await sendZip(res, version, { error: { code: "NOT_FOUND", message: "Plugin package not available." } }, { product: resolveSlug(req), source: "site" });
 });
