@@ -11,7 +11,7 @@ export function SiteFooter() {
         <div>
           <p className="font-display text-sm font-bold text-brand-700">Tech Love V</p>
           <p className="mt-1 text-sm text-slate-500">By Eshaan Manchanda — licensing &amp; billing for WordPress plugins.</p>
-          <div className="mt-4 flex gap-3 text-slate-400">
+          <div className="mt-4 flex gap-3 text-slate-500">
             <a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener noreferrer" aria-label="YouTube" className="hover:text-slate-900"><Youtube className="h-5 w-5" /></a>
             <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="hover:text-slate-900"><Facebook className="h-5 w-5" /></a>
             <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="hover:text-slate-900"><Instagram className="h-5 w-5" /></a>
@@ -49,7 +49,7 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <p className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-400">
+      <p className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500">
         © {new Date().getFullYear()} Tech Love V, by Eshaan Manchanda. All rights reserved.
       </p>
     </footer>
