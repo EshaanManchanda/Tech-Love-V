@@ -2,7 +2,7 @@
 
 - [x] **A2 Count plugin ZIP downloads.** Adds the `DownloadStat` model (daily `$inc` upsert); `sendZip` records a download only once streaming starts; source is `site` or `auto-update`.
   - Verify: tests for increments, same-day accumulation, no count on 404 or 403, the auto-update source.
-- [ ] **A3 `GET /api/admin/analytics/report?days=7|30|90`.** Returns zero-filled daily downloads, installs and activations, plus breakdowns.
+- [x] **A3 `GET /api/admin/analytics/report?days=7|30|90`.** Returns zero-filled daily downloads, installs and activations, plus breakdowns.
   - Verify: tests for zero-fill, range boundaries, the 14-day "active" rule, empty data, 403 for non-admins, 400 for a bad `days`.
 - [ ] **A4 WordPress.org stats.** Adds `Product.wporg_slug` and `GET /api/admin/analytics/wporg`: 8 s timeout, 1 h cache, per-product errors.
   - Verify: stubbed-fetch tests for the shape, cache, not-found and network error.

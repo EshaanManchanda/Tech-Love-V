@@ -14,6 +14,7 @@ import { SiteInstall } from "../models/SiteInstall.js";
 import { Subscription } from "../models/Subscription.js";
 import { User } from "../models/User.js";
 import { enqueueEmail } from "../queues/emailQueue.js";
+import { buildAnalyticsReport } from "../services/analyticsReport.js";
 import { audit } from "../services/auditService.js";
 import { cookieDomain, hashPassword, signImpersonationToken, signSetPasswordToken } from "../services/authService.js";
 import { generateLicenseKey, todayIsoDate, withEffectiveStatus } from "../services/licenseService.js";
@@ -436,6 +437,13 @@ adminRouter.get("/analytics/overview", async (_req, res) => {
     arr: Math.round(mrr * 12 * 100) / 100,
     avgSitesPerLicense: activeLicenseCount > 0 ? Math.round((totalActivations / activeLicenseCount) * 10) / 10 : 0,
   });
+});
+
+// Plugin downloads, Free installs and Pro activations over the last 7/30/90 days.
+adminRouter.get("/analytics/report", async (req, res) => {
+  const parsed = z.object({ days: z.enum(["7", "30", "90"]).default("30") }).safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: { code: "INVALID_INPUT", message: "days must be 7, 30 or 90" } });
+  res.json(await buildAnalyticsReport(Number(parsed.data.days)));
 });
 
 adminRouter.get("/coupons", async (_req, res) => {
