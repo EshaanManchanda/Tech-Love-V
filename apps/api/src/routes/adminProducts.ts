@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
+import { sendCsv } from "../services/listQuery.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import { Plan } from "../models/Plan.js";
 import { Product } from "../models/Product.js";
@@ -34,17 +35,25 @@ function uploadZip(req: Request, res: Response, next: NextFunction) {
 
 // ---- Products ----
 
-adminProductsRouter.get("/", async (_req, res) => {
+adminProductsRouter.get("/", async (req, res) => {
   const products = await Product.find().sort({ name: 1 }).lean();
   const planCounts = await Plan.aggregate<{ _id: string; count: number }>([{ $group: { _id: "$product_id", count: { $sum: 1 } } }]);
   const countByProduct = new Map(planCounts.map((p) => [p._id.toString(), p.count]));
-  res.json(
-    products.map((p) => ({
-      ...p,
-      plan_count: countByProduct.get(p._id.toString()) ?? 0,
-      current_version: p.versions?.find((v) => v.is_current)?.version ?? null,
-    })),
-  );
+  const rows = products.map((p) => ({
+    ...p,
+    plan_count: countByProduct.get(p._id.toString()) ?? 0,
+    current_version: p.versions?.find((v) => v.is_current)?.version ?? null,
+  }));
+  // A handful of products: search and sort happen in the browser; only the export is served here.
+  if (req.query.format === "csv") {
+    return sendCsv(
+      res,
+      `products-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["name", "slug", "status", "current_version", "plans", "wporg_slug", "created_at"],
+      rows.map((p) => [p.name, p.slug, p.status, p.current_version, p.plan_count, p.wporg_slug, p.created_at]),
+    );
+  }
+  res.json(rows);
 });
 
 adminProductsRouter.get("/:id", async (req, res) => {

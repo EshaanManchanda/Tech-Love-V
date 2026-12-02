@@ -299,8 +299,8 @@ export const openApiSpec = {
       post: { summary: "Assign a ticket to an admin (admin only)", tags: ["Support"], security: [cookieAuth], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "OK" }, "403": { description: "Forbidden" } } },
     },
 
-    "/api/admin/customers": { get: { summary: "List customers", tags: ["Admin"], security: [cookieAuth], responses: { "200": { description: "OK" } } } },
-    "/api/admin/licenses": { get: { summary: "List all licenses", tags: ["Admin"], security: [cookieAuth], responses: { "200": { description: "OK" } } } },
+    "/api/admin/customers": { get: { summary: "List customers. Without page: a bare array. With page (q, status, sort=created_at|name|email, order, limit≤100): { items (with license_count, net_spent in paise), total, page, limit }. format=csv exports all matches", tags: ["Admin"], security: [cookieAuth], responses: { "200": { description: "OK" } } } },
+    "/api/admin/licenses": { get: { summary: "List licenses. Without page: a bare array. With page (q on key or customer, status as displayed, product, plan, type, flagged, sort, order, limit≤100): { items, total, page, limit }. format=csv exports all matches", tags: ["Admin"], security: [cookieAuth], responses: { "200": { description: "OK" } } } },
     "/api/admin/licenses/{id}/extend": { post: { summary: "Extend a license's expiry", tags: ["Admin"], security: [cookieAuth], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "OK" } } } },
     "/api/admin/licenses/{id}/disable": { post: { summary: "Suspend a license", tags: ["Admin"], security: [cookieAuth], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "OK" } } } },
     "/api/admin/licenses/{id}/enable": { post: { summary: "Re-activate a license", tags: ["Admin"], security: [cookieAuth], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "OK" } } } },
@@ -330,6 +330,15 @@ export const openApiSpec = {
         security: [cookieAuth],
         parameters: [{ name: "range", in: "query", schema: { type: "string", enum: ["30", "90", "365", "all"], default: "30" } }],
         responses: { "200": { description: "OK" }, "400": { description: "range is not 30, 90, 365 or all" } },
+      },
+    },
+    "/api/admin/payments": {
+      get: {
+        summary: "Recorded payments, paged (amounts in paise) with per-currency sums of every match; ?format=csv exports all matches",
+        tags: ["Admin"],
+        security: [cookieAuth],
+        parameters: ["q", "status", "kind", "product", "from", "to", "user_id", "sort", "order", "page", "limit", "format"].map((name) => ({ name, in: "query", schema: { type: "string" } })),
+        responses: { "200": { description: "OK" }, "400": { description: "Invalid filter" } },
       },
     },
     "/api/admin/coupons": {

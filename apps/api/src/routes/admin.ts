@@ -8,6 +8,7 @@ import { AuditLog } from "../models/AuditLog.js";
 import { Coupon } from "../models/Coupon.js";
 import { FeatureFlag } from "../models/FeatureFlag.js";
 import { License } from "../models/License.js";
+import { Payment } from "../models/Payment.js";
 import { Plan } from "../models/Plan.js";
 import { Product } from "../models/Product.js";
 import { SiteInstall } from "../models/SiteInstall.js";
@@ -17,6 +18,7 @@ import { enqueueEmail } from "../queues/emailQueue.js";
 import { buildAnalyticsReport } from "../services/analyticsReport.js";
 import { buildSalesReport, SALES_RANGES } from "../services/salesReport.js";
 import { audit } from "../services/auditService.js";
+import { badQuery, CSV_MAX_ROWS, escapeRegex, parseList, sendCsv } from "../services/listQuery.js";
 import { fetchWporgStats } from "../services/wporgStats.js";
 import { cookieDomain, hashPassword, signImpersonationToken, signSetPasswordToken } from "../services/authService.js";
 import { generateLicenseKey, todayIsoDate, withEffectiveStatus } from "../services/licenseService.js";
@@ -31,14 +33,44 @@ export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
 
 adminRouter.get("/customers", async (req, res) => {
+  const parsed = parseList(req, ["created_at", "name", "email"], "created_at");
+  if (!parsed.success) return badQuery(res, parsed.error);
+  const { q, sort, order, page, limit, paged, csv } = parsed.data;
   const filter: Record<string, unknown> = { role: "customer" };
   if (req.query.status === "active" || req.query.status === "disabled") filter.status = req.query.status;
-  if (typeof req.query.q === "string" && req.query.q.trim()) {
-    const q = req.query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    filter.$or = [{ name: { $regex: q, $options: "i" } }, { email: { $regex: q, $options: "i" } }];
+  if (q) filter.$or = [{ name: { $regex: escapeRegex(q), $options: "i" } }, { email: { $regex: escapeRegex(q), $options: "i" } }];
+  const find = () => User.find(filter).select("-password_hash").sort({ [sort]: order, _id: order }).collation({ locale: "en" });
+
+  // Without ?page= the old bare array is returned (the issue-license dialog picks customers from it).
+  if (!paged && !csv) return res.json(await find().lean());
+
+  const [customers, total] = await Promise.all([csv ? find().limit(CSV_MAX_ROWS).lean() : find().skip((page - 1) * limit).limit(limit).lean(), User.countDocuments(filter)]);
+  const ids = customers.map((c) => c._id);
+  const [licenseCounts, spent] = await Promise.all([
+    License.aggregate<{ _id: string; count: number }>([{ $match: { user_id: { $in: ids } } }, { $group: { _id: "$user_id", count: { $sum: 1 } } }]),
+    Payment.aggregate<{ _id: string; net: number; currency: string }>([
+      { $match: { user_id: { $in: ids } } },
+      { $group: { _id: "$user_id", net: { $sum: { $subtract: ["$total", "$refunded_amount"] } }, currency: { $first: "$currency" } } },
+    ]),
+  ]);
+  const licensesBy = new Map(licenseCounts.map((r) => [String(r._id), r.count]));
+  const spentBy = new Map(spent.map((r) => [String(r._id), r]));
+  const items = customers.map((c) => ({
+    ...c,
+    license_count: licensesBy.get(String(c._id)) ?? 0,
+    net_spent: spentBy.get(String(c._id))?.net ?? 0, // paise
+    currency: spentBy.get(String(c._id))?.currency ?? "inr",
+  }));
+
+  if (csv) {
+    return sendCsv(
+      res,
+      `customers-${todayIsoDate()}.csv`,
+      ["name", "email", "status", "joined", "licenses", "net_spent", "currency"],
+      items.map((c) => [c.name, c.email, c.status, c.created_at, c.license_count, c.net_spent / 100, c.currency.toUpperCase()]),
+    );
   }
-  const customers = await User.find(filter).select("-password_hash").lean();
-  res.json(customers);
+  res.json({ items, total, page, limit });
 });
 
 // Sites running the Free plugin that opted in to the usage ping, newest activity first.
@@ -193,15 +225,121 @@ adminRouter.post("/customers/:id/reset-password", async (req, res) => {
   res.json({ message: parsed.data.mode === "set_password" ? "Password updated." : "Reset link sent." });
 });
 
-adminRouter.get("/licenses", async (_req, res) => {
-  const licenses = await License.find().populate("user_id", "name email").lean();
-  const withActivations = await Promise.all(
-    licenses.map(async (license) => ({
-      ...withEffectiveStatus(license),
-      activations: await Activation.find({ license_id: license._id }).select("site_url activated_at expires_at").lean(),
-    })),
-  );
-  res.json(withActivations);
+const LICENSE_STATUSES = ["active", "expired", "cancelled", "suspended"] as const;
+
+adminRouter.get("/licenses", async (req, res) => {
+  const parsed = parseList(req, ["created_at", "expires_at", "plan", "product"], "created_at");
+  if (!parsed.success) return badQuery(res, parsed.error);
+  const { q, sort, order, page, limit, paged, csv } = parsed.data;
+  const extra = z
+    .object({
+      status: z.enum(LICENSE_STATUSES).optional(),
+      product: z.string().max(100).optional(),
+      plan: z.string().max(100).optional(),
+      flagged: z.enum(["true"]).optional(),
+      type: z.enum(["standard", "trial"]).optional(),
+    })
+    .safeParse(req.query);
+  if (!extra.success) return badQuery(res, extra.error);
+
+  const and: Record<string, unknown>[] = [];
+  const today = todayIsoDate();
+  // Status filters match what's displayed: an "active" license past expires_at shows (and filters) as expired.
+  if (extra.data.status === "active") and.push({ status: "active", expires_at: { $gte: today } });
+  else if (extra.data.status === "expired") and.push({ $or: [{ status: "expired" }, { status: "active", expires_at: { $lt: today } }] });
+  else if (extra.data.status) and.push({ status: extra.data.status });
+  if (extra.data.product) and.push({ product: extra.data.product });
+  if (extra.data.plan) and.push({ plan: extra.data.plan });
+  if (extra.data.flagged) and.push({ flagged: true });
+  if (extra.data.type === "trial") and.push({ license_type: "trial" });
+  else if (extra.data.type === "standard") and.push({ license_type: { $ne: "trial" } });
+  if (q) {
+    const rx = { $regex: escapeRegex(q), $options: "i" };
+    const users = await User.find({ $or: [{ name: rx }, { email: rx }] }, { _id: 1 }).limit(1000).lean();
+    and.push({ $or: [{ license_key: rx }, { user_id: { $in: users.map((u) => u._id) } }] });
+  }
+  const filter = and.length ? { $and: and } : {};
+  const find = () => License.find(filter).populate("user_id", "name email").sort({ [sort]: order, _id: order });
+
+  const [licenses, total] = await Promise.all([
+    !paged || csv ? find().limit(csv ? CSV_MAX_ROWS : 0).lean() : find().skip((page - 1) * limit).limit(limit).lean(),
+    License.countDocuments(filter),
+  ]);
+  // One query for every listed license's sites (was one per license).
+  const activations = await Activation.find({ license_id: { $in: licenses.map((l) => l._id) } }).select("license_id site_url activated_at expires_at").lean();
+  const sitesBy = new Map<string, typeof activations>();
+  for (const a of activations) sitesBy.set(String(a.license_id), [...(sitesBy.get(String(a.license_id)) ?? []), a]);
+  const items = licenses.map((license) => ({
+    ...withEffectiveStatus(license),
+    activations: (sitesBy.get(String(license._id)) ?? []).map(({ license_id: _omit, ...a }) => a),
+  }));
+
+  if (csv) {
+    return sendCsv(
+      res,
+      `licenses-${today}.csv`,
+      ["license_key", "customer", "email", "product", "plan", "type", "status", "flagged", "expires_at", "sites", "site_urls", "created_at"],
+      items.map((l) => {
+        const user = l.user_id as unknown as { name?: string; email?: string } | null;
+        return [l.license_key, user?.name, user?.email, l.product, l.plan, l.license_type ?? "standard", l.status, Boolean(l.flagged), l.expires_at, l.activations.length, l.activations.map((a) => a.site_url).join(" "), l.created_at];
+      }),
+    );
+  }
+  if (!paged) return res.json(items);
+  res.json({ items, total, page, limit });
+});
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD");
+
+// Recorded Lemon Squeezy payments (amounts in paise), always paged or CSV.
+adminRouter.get("/payments", async (req, res) => {
+  const parsed = parseList(req, ["paid_at", "total"], "paid_at");
+  if (!parsed.success) return badQuery(res, parsed.error);
+  const { q, sort, order, page, limit, csv } = parsed.data;
+  const extra = z
+    .object({
+      status: z.enum(["paid", "partially_refunded", "refunded"]).optional(),
+      kind: z.enum(["order", "renewal", "update"]).optional(),
+      product: z.string().max(100).optional(),
+      from: isoDay.optional(),
+      to: isoDay.optional(),
+      user_id: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+    })
+    .safeParse(req.query);
+  if (!extra.success) return badQuery(res, extra.error);
+  const { status, kind, product, from, to, user_id } = extra.data;
+
+  const filter: Record<string, unknown> = {};
+  if (status) filter.status = status;
+  if (kind) filter.kind = kind;
+  if (product) filter.product = product === "unmatched" ? null : product;
+  if (user_id) filter.user_id = user_id;
+  if (from || to) filter.paid_at = { ...(from ? { $gte: new Date(`${from}T00:00:00Z`) } : {}), ...(to ? { $lte: new Date(`${to}T23:59:59.999Z`) } : {}) };
+  if (q) {
+    const rx = { $regex: escapeRegex(q), $options: "i" };
+    const users = await User.find({ $or: [{ name: rx }, { email: rx }] }, { _id: 1 }).limit(1000).lean();
+    filter.$or = [{ customer_email: rx }, { customer_name: rx }, { provider_order_id: q }, { user_id: { $in: users.map((u) => u._id) } }];
+  }
+  const find = () => Payment.find(filter).populate("user_id", "name email").sort({ [sort]: order, _id: order });
+  const [payments, total, sums] = await Promise.all([
+    csv ? find().limit(CSV_MAX_ROWS).lean() : find().skip((page - 1) * limit).limit(limit).lean(),
+    Payment.countDocuments(filter),
+    Payment.aggregate<{ _id: string; gross: number; refunds: number }>([{ $match: filter }, { $group: { _id: "$currency", gross: { $sum: "$total" }, refunds: { $sum: "$refunded_amount" } } }]),
+  ]);
+
+  if (csv) {
+    return sendCsv(
+      res,
+      `payments-${todayIsoDate()}.csv`,
+      ["paid_at", "kind", "status", "customer", "email", "product", "plan", "cycle", "currency", "subtotal", "discount", "tax", "total", "refunded", "net", "lemon_squeezy_ref"],
+      payments.map((p) => {
+        const user = p.user_id as unknown as { name?: string; email?: string } | null;
+        return [p.paid_at, p.kind, p.status, user?.name ?? p.customer_name, user?.email ?? p.customer_email, p.product, p.plan, p.billing_cycle, p.currency.toUpperCase(), p.subtotal / 100, p.discount / 100, p.tax / 100, p.total / 100, p.refunded_amount / 100, (p.total - p.refunded_amount) / 100, p.provider_ref];
+      }),
+    );
+  }
+  // Totals of everything matching the filters (not just this page), per currency.
+  res.json({ items: payments, total, page, limit, sums: sums.map((x) => ({ currency: x._id, gross: x.gross, refunds: x.refunds, net: x.gross - x.refunds })) });
 });
 
 const customTermsSchema = z.object({
