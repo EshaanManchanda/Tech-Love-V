@@ -7,6 +7,7 @@ import { WebhookEvent } from "../models/WebhookEvent.js";
 import { enqueueEmail } from "../queues/emailQueue.js";
 import { refundSubscription } from "../services/billingService.js";
 import { onSubscriptionCreated, syncSubscription } from "../services/lemonSqueezySync.js";
+import { recordLsPayment } from "../services/payments/lsPayments.js";
 import { getLsSubscription, lemonSqueezyProvider, type LsSubscriptionAttributes } from "../services/payments/lemonsqueezy.provider.js";
 
 export const lemonSqueezyWebhookRouter = Router();
@@ -34,6 +35,11 @@ async function handle(event: LsWebhook) {
   const { id, attributes } = event.data;
 
   switch (name) {
+    // Money first, so sales are recorded even when the license side has nothing to do.
+    case "order_created":
+      await recordLsPayment("order", id, attributes, custom);
+      break;
+
     case "subscription_created":
       await onSubscriptionCreated(id, attributes as unknown as LsSubscriptionAttributes, custom);
       break;
@@ -50,6 +56,7 @@ async function handle(event: LsWebhook) {
     // The data of the subscription_payment_* events is a subscription invoice.
     case "subscription_payment_success":
     case "subscription_payment_recovered": {
+      await recordLsPayment("invoice", id, attributes, custom);
       const subscriptionId = String(attributes.subscription_id);
       await syncSubscription(subscriptionId, await getLsSubscription(subscriptionId), custom);
       break;
@@ -67,8 +74,9 @@ async function handle(event: LsWebhook) {
       break;
     }
 
-    // A full refund cancels the license; a genuinely partial one (e.g. goodwill credit) leaves it alone.
+    // Every refund updates the Payment; a full one also cancels the license, a genuinely partial one (e.g. goodwill credit) leaves it alone.
     case "subscription_payment_refunded": {
+      await recordLsPayment("invoice", id, attributes, custom);
       if (!isFullRefund(attributes)) break;
       const subscription = await Subscription.findOne({ provider_subscription_id: String(attributes.subscription_id) });
       if (subscription) await refundSubscription(subscription);
@@ -76,6 +84,7 @@ async function handle(event: LsWebhook) {
     }
 
     case "order_refunded": {
+      await recordLsPayment("order", id, attributes, custom);
       if (!isFullRefund(attributes)) break;
       const subscription = await Subscription.findOne({ provider: "lemonsqueezy", provider_order_id: id });
       if (!subscription) break;
