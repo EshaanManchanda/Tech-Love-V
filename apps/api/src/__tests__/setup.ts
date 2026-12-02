@@ -7,6 +7,9 @@ const TEST_URI = process.env.TEST_MONGODB_URI ?? "mongodb://localhost:27017/cert
 
 beforeAll(async () => {
   await mongoose.connect(TEST_URI);
+  // Each file starts on a dropped database, and Mongoose builds indexes in the background. Wait for
+  // them, or a test relying on a unique index (webhook dedupe, provider_ref upserts) races the build.
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
 });
 
 afterEach(async () => {
