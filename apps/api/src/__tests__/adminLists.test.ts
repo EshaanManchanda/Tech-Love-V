@@ -72,6 +72,16 @@ describe("GET /api/admin/customers", () => {
     expect((await admin.get("/api/admin/customers?page=1&limit=1000")).status).toBe(400);
   });
 
+  it("an account saved before the status field existed shows and filters as active", async () => {
+    await User.collection.insertOne({ name: "Legacy", email: "legacy@example.com", password_hash: "x", role: "customer", created_at: new Date() });
+    await User.create({ name: "Off", email: "off@example.com", password_hash: "x", role: "customer", status: "disabled" });
+
+    const active = await admin.get("/api/admin/customers?page=1&status=active&q=example.com");
+    expect(active.body.items.map((c: { email: string; status: string }) => [c.email, c.status])).toEqual([["legacy@example.com", "active"]]);
+    expect((await admin.get("/api/admin/customers?page=1&status=disabled")).body.items.map((c: { email: string }) => c.email)).toEqual(["off@example.com"]);
+    expect((await admin.get("/api/admin/customers?q=legacy")).body[0].status).toBe("active");
+  });
+
   it("treats regex characters in q literally", async () => {
     await makeCustomer("Dot", "dot@example.com");
     const res = await admin.get("/api/admin/customers?page=1&q=.*");

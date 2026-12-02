@@ -37,14 +37,20 @@ adminRouter.get("/customers", async (req, res) => {
   if (!parsed.success) return badQuery(res, parsed.error);
   const { q, sort, order, page, limit, paged, csv } = parsed.data;
   const filter: Record<string, unknown> = { role: "customer" };
-  if (req.query.status === "active" || req.query.status === "disabled") filter.status = req.query.status;
+  // Accounts created before the status field have none; like login, treat them as active.
+  if (req.query.status === "active") filter.status = { $ne: "disabled" };
+  else if (req.query.status === "disabled") filter.status = "disabled";
   if (q) filter.$or = [{ name: { $regex: escapeRegex(q), $options: "i" } }, { email: { $regex: escapeRegex(q), $options: "i" } }];
-  const find = () => User.find(filter).select("-password_hash").sort({ [sort]: order, _id: order }).collation({ locale: "en" });
+  const find = async (skip = 0, max = 0) =>
+    (await User.find(filter).select("-password_hash").sort({ [sort]: order, _id: order }).collation({ locale: "en" }).skip(skip).limit(max).lean()).map((u) => ({
+      ...u,
+      status: u.status ?? "active",
+    }));
 
   // Without ?page= the old bare array is returned (the issue-license dialog picks customers from it).
-  if (!paged && !csv) return res.json(await find().lean());
+  if (!paged && !csv) return res.json(await find());
 
-  const [customers, total] = await Promise.all([csv ? find().limit(CSV_MAX_ROWS).lean() : find().skip((page - 1) * limit).limit(limit).lean(), User.countDocuments(filter)]);
+  const [customers, total] = await Promise.all([csv ? find(0, CSV_MAX_ROWS) : find((page - 1) * limit, limit), User.countDocuments(filter)]);
   const ids = customers.map((c) => c._id);
   const [licenseCounts, spent] = await Promise.all([
     License.aggregate<{ _id: string; count: number }>([{ $match: { user_id: { $in: ids } } }, { $group: { _id: "$user_id", count: { $sum: 1 } } }]),
