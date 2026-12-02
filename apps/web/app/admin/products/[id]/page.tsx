@@ -24,6 +24,7 @@ interface AdminProduct {
   slug: string;
   description?: string;
   tagline?: string;
+  wporg_slug?: string;
   status: "active" | "archived";
 }
 
@@ -61,9 +62,10 @@ function DetailsTab({ product, onSaved }: { product: AdminProduct; onSaved: () =
   const [name, setName] = useState(product.name);
   const [tagline, setTagline] = useState(product.tagline ?? "");
   const [description, setDescription] = useState(product.description ?? "");
+  const [wporgSlug, setWporgSlug] = useState(product.wporg_slug ?? "");
 
   const save = useMutation({
-    mutationFn: () => api(`/api/admin/products/${product._id}`, { method: "PATCH", body: JSON.stringify({ name, tagline, description }) }),
+    mutationFn: () => api(`/api/admin/products/${product._id}`, { method: "PATCH", body: JSON.stringify({ name, tagline, description, wporg_slug: wporgSlug.trim() }) }),
     onSuccess: () => {
       toast.success("Saved.");
       onSaved();
@@ -95,6 +97,20 @@ function DetailsTab({ product, onSaved }: { product: AdminProduct; onSaved: () =
             rows={4}
             className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           />
+        </div>
+        <div>
+          <Label htmlFor="detail-wporg">WordPress.org slug</Label>
+          <Input
+            id="detail-wporg"
+            value={wporgSlug}
+            onChange={(e) => setWporgSlug(e.target.value)}
+            className="mt-1 font-mono"
+            placeholder="e.g. my-plugin (from wordpress.org/plugins/my-plugin)"
+            aria-describedby="detail-wporg-help"
+          />
+          <p id="detail-wporg-help" className="mt-1 text-xs text-muted-foreground">
+            If the free plugin is listed on WordPress.org, its installs and downloads appear in Analytics. Leave blank if it isn&apos;t.
+          </p>
         </div>
         <Button onClick={() => save.mutate()} disabled={!name || save.isPending}>
           {save.isPending ? "Saving…" : "Save changes"}

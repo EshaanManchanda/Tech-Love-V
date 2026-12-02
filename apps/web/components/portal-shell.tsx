@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  BarChart3,
   CreditCard,
   Download,
   Flag,
@@ -54,6 +55,7 @@ const CUSTOMER_NAV: PortalNavItem[] = [
 
 const ADMIN_NAV: PortalNavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/licenses", label: "Licenses", icon: KeyRound },

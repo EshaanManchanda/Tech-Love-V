@@ -6,7 +6,7 @@
   - Verify: tests for zero-fill, range boundaries, the 14-day "active" rule, empty data, 403 for non-admins, 400 for a bad `days`.
 - [x] **A4 WordPress.org stats.** Adds `Product.wporg_slug` and `GET /api/admin/analytics/wporg`: 8 s timeout, 1 h cache, per-product errors.
   - Verify: stubbed-fetch tests for the shape, cache, not-found and network error.
-- [ ] **A5 `/admin/analytics` page.** Range buttons, KPIs, SVG bar charts, breakdowns, WordPress.org card, CSV export; adds the nav entry and the product `wporg_slug` field.
+- [x] **A5 `/admin/analytics` page.** Range buttons, KPIs, SVG bar charts, breakdowns, WordPress.org card, CSV export; adds the nav entry and the product `wporg_slug` field.
   - Verify: web build; Docker stack with seeded data; 375, 768 and 1440 px layouts.
 - [ ] **A1 Vercel Web Analytics.** Adds `<Analytics />` to the root layout and a privacy page note.
   - Verify: web build; the script tag is present in the page.
