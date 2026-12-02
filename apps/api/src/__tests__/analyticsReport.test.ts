@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { Activation } from "../models/Activation.js";
 import { DownloadStat } from "../models/DownloadStat.js";
@@ -21,12 +21,21 @@ async function agentWithRole(role: "admin" | "customer") {
   return agent;
 }
 
+// Log in once per file: /api/auth/login allows 5 per minute, and a rate-limited login would leave
+// the agent with only its registration (customer) cookie.
+let admin: ReturnType<typeof request.agent>;
+let customer: ReturnType<typeof request.agent>;
+beforeAll(async () => {
+  admin = await agentWithRole("admin");
+  customer = await agentWithRole("customer");
+  expect((await admin.get("/api/auth/me")).body.role).toBe("admin");
+});
+
 const stat = (date: string, edition: "free" | "pro", source: "site" | "auto-update", count: number, version = "7.9.4") =>
   ({ date, product: "certificate-generator", edition, version, source, count });
 
 describe("GET /api/admin/analytics/report", () => {
   it("returns zero-filled daily series and zero totals when there is no data", async () => {
-    const admin = await agentWithRole("admin");
     const res = await admin.get("/api/admin/analytics/report?days=7");
 
     expect(res.status).toBe(200);
@@ -41,7 +50,6 @@ describe("GET /api/admin/analytics/report", () => {
   });
 
   it("sums downloads by day and source, including the first day of the range but not the day before", async () => {
-    const admin = await agentWithRole("admin");
     await DownloadStat.create([
       stat(dayStr(0), "free", "site", 3),
       stat(dayStr(0), "pro", "site", 1, "1.8.0"),
@@ -59,7 +67,6 @@ describe("GET /api/admin/analytics/report", () => {
   });
 
   it("counts Free installs: new per day, active only if pinged in the last 14 days, and current breakdowns", async () => {
-    const admin = await agentWithRole("admin");
     const site = (key: string, extra: object) => ({ site_key: key, site_url: `https://${key}`, ...extra });
     await SiteInstall.create([
       site("a.test", { first_seen: daysAgo(0), last_seen: daysAgo(0), plugin_version: "7.9.4", wp_version: "6.7", php_version: "8.2", pro_active: true, integrations: { learndash: true, tutor: false } }),
@@ -82,7 +89,6 @@ describe("GET /api/admin/analytics/report", () => {
   });
 
   it("counts new Pro activations per day and the current total", async () => {
-    const admin = await agentWithRole("admin");
     const license_id = new Types.ObjectId();
     await Activation.create([
       { license_id, site_url: "https://x.test", activated_at: daysAgo(0) },
@@ -97,13 +103,11 @@ describe("GET /api/admin/analytics/report", () => {
   });
 
   it("rejects a range other than 7, 30 or 90 days", async () => {
-    const admin = await agentWithRole("admin");
     expect((await admin.get("/api/admin/analytics/report?days=5")).status).toBe(400);
     expect((await admin.get("/api/admin/analytics/report?days=abc")).status).toBe(400);
   });
 
   it("is admin-only", async () => {
-    const customer = await agentWithRole("customer");
     expect((await customer.get("/api/admin/analytics/report?days=7")).status).toBe(403);
     expect((await request(app).get("/api/admin/analytics/report?days=7")).status).toBe(401);
   });
