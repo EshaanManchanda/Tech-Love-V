@@ -107,6 +107,13 @@
       "screenshot_ref": "analytics-dashboard.png"
     },
     {
+      "id": "email-automations",
+      "title": "Follow-up email automations",
+      "pitch": "The right follow-up goes out after every certificate, without anyone sending it by hand.",
+      "detail": "An automation starts when a certificate is issued, narrowed to a template, event or school if you like. Chain wait, send-email and if/else steps: for example, wait 3 days and remind anyone who hasn't viewed their certificate yet. The Engagement tab shows who viewed and who verified each certificate, every automation has its own report, and one click pauses them all.",
+      "screenshot_ref": "email-automation-editor.png"
+    },
+    {
       "id": "public-search",
       "title": "Self-serve lookup for students, teachers, and schools",
       "pitch": "Recipients find their own certificates — support tickets go down.",
@@ -280,7 +287,7 @@
     {
       "file": "digital-badge-sample.png",
       "capture": "A sample PNG badge next to its certificate",
-      "status": "missing"
+      "status": "have"
     },
     {
       "file": "analytics-dashboard.png",
@@ -300,17 +307,17 @@
     {
       "file": "bulk-jobs-progress.png",
       "capture": "Certificate Generator → Bulk Jobs progress page with done / failed / pending",
-      "status": "missing"
+      "status": "have"
     },
     {
       "file": "certificate-register.png",
       "capture": "Certificate Generator → Register with filters",
-      "status": "missing"
+      "status": "have"
     },
     {
       "file": "automation-page.png",
       "capture": "Pro: Certificate Generator → Automation (n8n templates tab)",
-      "status": "missing"
+      "status": "have"
     },
     {
       "file": "custom-font-upload.png",
