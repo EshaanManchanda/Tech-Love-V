@@ -15,6 +15,7 @@ import { Subscription } from "../models/Subscription.js";
 import { User } from "../models/User.js";
 import { enqueueEmail } from "../queues/emailQueue.js";
 import { buildAnalyticsReport } from "../services/analyticsReport.js";
+import { buildSalesReport, SALES_RANGES } from "../services/salesReport.js";
 import { audit } from "../services/auditService.js";
 import { fetchWporgStats } from "../services/wporgStats.js";
 import { cookieDomain, hashPassword, signImpersonationToken, signSetPasswordToken } from "../services/authService.js";
@@ -445,6 +446,13 @@ adminRouter.get("/analytics/report", async (req, res) => {
   const parsed = z.object({ days: z.enum(["7", "30", "90"]).default("30") }).safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: { code: "INVALID_INPUT", message: "days must be 7, 30 or 90" } });
   res.json(await buildAnalyticsReport(Number(parsed.data.days)));
+});
+
+// Real revenue from recorded Payments over the last 30/90/365 days or all time.
+adminRouter.get("/analytics/sales", async (req, res) => {
+  const parsed = z.object({ range: z.enum(SALES_RANGES).default("30") }).safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: { code: "INVALID_INPUT", message: "range must be 30, 90, 365 or all" } });
+  res.json(await buildSalesReport(parsed.data.range));
 });
 
 // WordPress.org listing stats for every product that has a wporg_slug (cached for an hour).

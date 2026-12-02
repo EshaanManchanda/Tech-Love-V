@@ -323,6 +323,15 @@ export const openApiSpec = {
         responses: { "200": { description: "OK" }, "400": { description: "days is not 7, 30 or 90" } },
       },
     },
+    "/api/admin/analytics/sales": {
+      get: {
+        summary: "Revenue from recorded Lemon Squeezy payments (amounts in paise): gross, refunds, net, tax, discounts, counts, a daily or monthly series, product/plan/cycle breakdown and the 20 latest payments",
+        tags: ["Admin"],
+        security: [cookieAuth],
+        parameters: [{ name: "range", in: "query", schema: { type: "string", enum: ["30", "90", "365", "all"], default: "30" } }],
+        responses: { "200": { description: "OK" }, "400": { description: "range is not 30, 90, 365 or all" } },
+      },
+    },
     "/api/admin/coupons": {
       get: { summary: "List coupons", tags: ["Admin"], security: [cookieAuth], responses: { "200": { description: "OK", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Coupon" } } } } } } },
       post: { summary: "Create a coupon (auto-creates the matching Stripe coupon for percentage/fixed_amount)", tags: ["Admin"], security: [cookieAuth], responses: { "201": { description: "Created" } } },
