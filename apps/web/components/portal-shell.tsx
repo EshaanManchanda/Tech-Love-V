@@ -9,6 +9,7 @@ import {
   Download,
   Flag,
   Globe,
+  IndianRupee,
   KeyRound,
   LayoutDashboard,
   LifeBuoy,
@@ -55,6 +56,7 @@ const CUSTOMER_NAV: PortalNavItem[] = [
 
 const ADMIN_NAV: PortalNavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/sales", label: "Sales", icon: IndianRupee },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/products", label: "Products", icon: Package },

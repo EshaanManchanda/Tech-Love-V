@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, BarChart3, Download, ExternalLink } from "lucide-react";
+import { AlertTriangle, BarChart3, ExternalLink } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { CsvButton } from "@/components/admin/csv-button";
 import { BarChart, SERIES_COLORS } from "@/components/ui/bar-chart";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,26 +43,6 @@ type Wporg =
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 const sum = (d: Daily) => d.reduce((s, x) => s + x.count, 0);
-
-function downloadCsv(filename: string, rows: Record<string, string | number>[]) {
-  if (rows.length === 0) return;
-  const cols = Object.keys(rows[0]);
-  const esc = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-  const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c] ?? "")).join(","))].join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function CsvButton({ filename, rows }: { filename: string; rows: Record<string, string | number>[] }) {
-  return (
-    <Button variant="outline" size="sm" onClick={() => downloadCsv(filename, rows)} disabled={rows.length === 0}>
-      <Download className="mr-1.5 h-3.5 w-3.5" />
-      CSV
-    </Button>
-  );
-}
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (

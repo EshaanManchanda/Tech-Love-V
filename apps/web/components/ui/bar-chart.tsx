@@ -25,15 +25,36 @@ function niceMax(value: number): number {
   return Math.max(step, 4);
 }
 
-const fmtDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+// "2026-11-05" → "5 Nov"; "2026-11" (monthly series) → "Nov 2026".
+const fmtDate = (iso: string) =>
+  iso.length === 7
+    ? new Date(`${iso}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" })
+    : new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 const fmtNum = (n: number) => n.toLocaleString("en-IN");
 
-export function BarChart({ title, data, series, height = 160 }: { title: string; data: Row[]; series: BarSeries[]; height?: number }) {
+export function BarChart({
+  title,
+  data,
+  series,
+  height = 160,
+  formatValue = fmtNum,
+  formatTick,
+}: {
+  title: string;
+  data: Row[];
+  series: BarSeries[];
+  height?: number;
+  /** Tooltip, table and summary values (e.g. money). Defaults to a plain count. */
+  formatValue?: (n: number) => string;
+  /** Y-axis labels; pass a compact formatter when values are wide. Defaults to formatValue. */
+  formatTick?: (n: number) => string;
+}) {
+  const tick = formatTick ?? formatValue;
   const totals = data.map((d) => series.reduce((sum, s) => sum + Number(d[s.key] ?? 0), 0));
   const max = niceMax(Math.max(0, ...totals));
   const ticks = [max, max / 2, 0];
   const dense = data.length > 31;
-  const summary = `${title}: ${fmtNum(totals.reduce((a, b) => a + b, 0))} in total over ${data.length} days, peak ${fmtNum(Math.max(0, ...totals))} on one day.`;
+  const summary = `${title}: ${formatValue(totals.reduce((a, b) => a + b, 0))} in total over ${data.length} ${data[0]?.date.length === 7 ? "months" : "days"}, peak ${formatValue(Math.max(0, ...totals))}.`;
 
   return (
     <figure className="space-y-3">
@@ -50,10 +71,10 @@ export function BarChart({ title, data, series, height = 160 }: { title: string;
 
       <div className="flex gap-2" role="img" aria-label={summary}>
         {/* y-axis */}
-        <div className="relative w-8 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground" style={{ height }} aria-hidden>
+        <div className={cn("relative shrink-0 text-right", formatTick || formatValue !== fmtNum ? "w-12" : "w-8", " text-[11px] tabular-nums text-muted-foreground")} style={{ height }} aria-hidden>
           {ticks.map((t, i) => (
             <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: `${(i / 2) * 100}%` }}>
-              {fmtNum(t)}
+              {tick(t)}
             </span>
           ))}
         </div>
@@ -72,7 +93,7 @@ export function BarChart({ title, data, series, height = 160 }: { title: string;
                   key={d.date}
                   tabIndex={0}
                   className="group relative flex h-full min-w-0 flex-1 cursor-default items-end justify-center outline-none focus-visible:bg-muted hover:bg-muted/60"
-                  aria-label={`${fmtDate(d.date)}: ${series.map((s) => `${s.label} ${fmtNum(Number(d[s.key] ?? 0))}`).join(", ")}`}
+                  aria-label={`${fmtDate(d.date)}: ${series.map((s) => `${s.label} ${formatValue(Number(d[s.key] ?? 0))}`).join(", ")}`}
                 >
                   {/* stacked column: first series at the baseline, 2px surface gaps, rounded top only */}
                   <div className="flex w-full max-w-6 flex-col-reverse gap-[2px]" style={{ height: `${(totals[i] / max) * 100}%` }}>
@@ -97,7 +118,7 @@ export function BarChart({ title, data, series, height = 160 }: { title: string;
                     {series.map((s) => (
                       <p key={s.key} className="flex items-center gap-1.5 tabular-nums">
                         <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />
-                        {s.label}: {fmtNum(Number(d[s.key] ?? 0))}
+                        {s.label}: {formatValue(Number(d[s.key] ?? 0))}
                       </p>
                     ))}
                   </div>
@@ -137,7 +158,7 @@ export function BarChart({ title, data, series, height = 160 }: { title: string;
                   <td className="px-2 py-1">{d.date}</td>
                   {series.map((s) => (
                     <td key={s.key} className="px-2 py-1 text-right">
-                      {fmtNum(Number(d[s.key] ?? 0))}
+                      {formatValue(Number(d[s.key] ?? 0))}
                     </td>
                   ))}
                 </tr>
