@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Users } from "lucide-react";
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, Users } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
+import { formatPrice } from "@/lib/price";
+import { cn } from "@/lib/utils";
+import { ExportButton, FilterSelect, Pagination, SearchBox, SortableHead, useListParams, type Paged } from "@/components/admin/list-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +25,9 @@ interface Customer {
   email: string;
   status: "active" | "disabled";
   created_at: string;
+  license_count: number;
+  net_spent: number; // paise
+  currency: string;
 }
 
 type PasswordMode = "email_link" | "set_password";
@@ -202,20 +209,28 @@ function ResetPasswordDialog({ customer }: { customer: Customer }) {
   );
 }
 
+const LIST_DEFAULTS = { q: "", status: "", sort: "created_at", order: "desc", page: "1", limit: "25" };
+
 export default function CustomersPage() {
+  return (
+    <Suspense>
+      <CustomersList />
+    </Suspense>
+  );
+}
+
+function CustomersList() {
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"" | "active" | "disabled">("");
+  const list = useListParams(LIST_DEFAULTS);
+  const filters = list.apiQuery(["q", "status", "sort", "order"]);
+  const queryString = list.apiQuery(["q", "status", "sort", "order", "page", "limit"]);
 
-  const params = new URLSearchParams();
-  if (search.trim()) params.set("q", search.trim());
-  if (status) params.set("status", status);
-  const queryString = params.toString();
-
-  const { data: customers, isLoading } = useQuery<Customer[]>({
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useQuery<Paged<Customer>>({
     queryKey: ["admin", "customers", queryString],
-    queryFn: () => api(`/api/admin/customers${queryString ? `?${queryString}` : ""}`),
+    queryFn: () => api(`/api/admin/customers?${queryString}`),
+    placeholderData: keepPreviousData,
   });
+  const customers = data?.items;
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin", "customers"] });
 
@@ -237,51 +252,85 @@ export default function CustomersPage() {
     onError: (err) => toast.error(err instanceof ApiError ? err.message : "Sync failed."),
   });
 
+  const sortProps = { sort: list.get("sort"), order: list.get("order"), onSort: (sort: string, order: string) => list.set({ sort, order }) };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-semibold">Customers</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-semibold">Customers</h1>
+          {data && <p className="text-sm text-muted-foreground">{data.total.toLocaleString("en-IN")} {list.filtered ? "matching" : "in total"}</p>}
+        </div>
         <NewCustomerDialog onCreated={invalidate} />
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Input placeholder="Search name or email…" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" />
-        <select
-          className="rounded-md border border-input bg-background px-3 py-2 text-sm"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as "" | "active" | "disabled")}
-        >
-          <option value="">All statuses</option>
-          <option value="active">Active</option>
-          <option value="disabled">Disabled</option>
-        </select>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={list.get("q")} onChange={(q) => list.set({ q })} placeholder="Search name or email…" />
+        <FilterSelect
+          label="Status"
+          value={list.get("status")}
+          onChange={(status) => list.set({ status })}
+          options={[
+            { value: "", label: "All statuses" },
+            { value: "active", label: "Active" },
+            { value: "disabled", label: "Disabled" },
+          ]}
+        />
+        {list.filtered && (
+          <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-9" onClick={list.clear}>
+            Clear filters
+          </Button>
+        )}
+        <div className="sm:ml-auto">
+          <ExportButton path="/api/admin/customers" query={filters} filename="customers.csv" />
+        </div>
       </div>
 
-      <Card>
+      <Card className={cn("overflow-x-auto transition-opacity", isPlaceholderData && "opacity-60")}>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
+              <SortableHead field="name" label="Name" {...sortProps} />
+              <SortableHead field="email" label="Email" {...sortProps} />
               <TableHead>Status</TableHead>
-              <TableHead>Joined</TableHead>
+              <TableHead className="text-right">Licenses</TableHead>
+              <TableHead className="text-right">Spent</TableHead>
+              <SortableHead field="created_at" label="Joined" {...sortProps} />
               <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading && <TableSkeletonRows cols={5} />}
+            {isLoading && <TableSkeletonRows cols={7} />}
             {customers?.map((c) => (
               <TableRow key={c._id}>
-                <TableCell>{c.name}</TableCell>
+                <TableCell className="font-medium">{c.name}</TableCell>
                 <TableCell>{c.email}</TableCell>
                 <TableCell>
                   <Badge variant={c.status === "active" ? "seal" : "secondary"} className="uppercase">
                     {c.status}
                   </Badge>
                 </TableCell>
-                <TableCell>{new Date(c.created_at).toLocaleDateString()}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {c.license_count > 0 ? (
+                    <Link className="underline-offset-2 hover:underline" href={`/admin/licenses?q=${encodeURIComponent(c.email)}`}>
+                      {c.license_count}
+                    </Link>
+                  ) : (
+                    <span className="text-muted-foreground">0</span>
+                  )}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums">
+                  {c.net_spent !== 0 ? (
+                    <Link className="underline-offset-2 hover:underline" href={`/admin/payments?user_id=${c._id}`}>
+                      {formatPrice(c.net_spent / 100, c.currency)}
+                    </Link>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+                <TableCell className="whitespace-nowrap">{new Date(c.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</TableCell>
                 <TableCell>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex gap-2">
                     <EditCustomerDialog customer={c} onSaved={invalidate} />
                     <ResetPasswordDialog customer={c} />
                     <Button variant="outline" size="sm" disabled={syncBilling.isPending} onClick={() => syncBilling.mutate(c._id)}>
@@ -302,7 +351,23 @@ export default function CustomersPage() {
             ))}
           </TableBody>
         </Table>
-        {!isLoading && customers?.length === 0 && <EmptyState icon={Users} title="No customers found" description="Try a different search, or create one." />}
+        {isError && (
+          <EmptyState
+            icon={AlertTriangle}
+            title="Couldn't load customers"
+            description="Check that the API is running, then try again."
+            action={<Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>}
+          />
+        )}
+        {!isLoading && !isError && customers?.length === 0 && (
+          <EmptyState
+            icon={Users}
+            title={list.filtered ? "No customers match these filters" : "No customers yet"}
+            description={list.filtered ? "Try a different search or status." : "Customers appear here when they register or buy."}
+            action={list.filtered ? <Button variant="outline" size="sm" onClick={list.clear}>Clear filters</Button> : undefined}
+          />
+        )}
+        {data && <Pagination page={data.page} limit={data.limit} total={data.total} onPage={(page) => list.set({ page: String(page) })} />}
       </Card>
     </div>
   );

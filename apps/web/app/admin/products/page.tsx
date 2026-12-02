@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { Package } from "lucide-react";
+import { AlertTriangle, Package } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
+import { ExportButton, FilterSelect, SearchBox, SortableHead, useListParams } from "@/components/admin/list-controls";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -120,9 +121,29 @@ function NewProductDialog({ onCreated }: { onCreated: () => void }) {
   );
 }
 
+const LIST_DEFAULTS = { q: "", status: "", sort: "name", order: "asc" };
+
 export default function AdminProductsPage() {
+  return (
+    <Suspense>
+      <ProductsList />
+    </Suspense>
+  );
+}
+
+// A handful of products: the whole list is loaded and filtered/sorted here; only the CSV comes from the API.
+function ProductsList() {
   const queryClient = useQueryClient();
-  const { data: products, isLoading } = useQuery<AdminProduct[]>({ queryKey: ["admin", "products"], queryFn: () => api("/api/admin/products") });
+  const list = useListParams(LIST_DEFAULTS);
+  const { data: all, isLoading, isError, refetch } = useQuery<AdminProduct[]>({ queryKey: ["admin", "products"], queryFn: () => api("/api/admin/products") });
+  const q = list.get("q").toLowerCase();
+  const status = list.get("status");
+  const sort = list.get("sort") as "name" | "plan_count";
+  const dir = list.get("order") === "asc" ? 1 : -1;
+  const products = all
+    ?.filter((p) => (!status || p.status === status) && (!q || `${p.name} ${p.slug} ${p.tagline ?? ""}`.toLowerCase().includes(q)))
+    .sort((a, b) => (sort === "plan_count" ? a.plan_count - b.plan_count : a.name.localeCompare(b.name)) * dir);
+  const sortProps = { sort, order: list.get("order"), onSort: (s: string, order: string) => list.set({ sort: s, order }) };
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
 
@@ -139,13 +160,35 @@ export default function AdminProductsPage() {
         <NewProductDialog onCreated={invalidate} />
       </div>
 
-      <Card>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={list.get("q")} onChange={(v) => list.set({ q: v })} placeholder="Search name or slug…" />
+        <FilterSelect
+          label="Status"
+          value={status}
+          onChange={(v) => list.set({ status: v })}
+          options={[
+            { value: "", label: "All statuses" },
+            { value: "active", label: "Active" },
+            { value: "archived", label: "Archived" },
+          ]}
+        />
+        {list.filtered && (
+          <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-9" onClick={list.clear}>
+            Clear filters
+          </Button>
+        )}
+        <div className="sm:ml-auto">
+          <ExportButton path="/api/admin/products" query="" filename="products.csv" />
+        </div>
+      </div>
+
+      <Card className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
+              <SortableHead field="name" label="Name" {...sortProps} />
               <TableHead>Slug</TableHead>
-              <TableHead>Plans</TableHead>
+              <SortableHead field="plan_count" label="Plans" {...sortProps} />
               <TableHead>Current version</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Actions</TableHead>
@@ -190,9 +233,32 @@ export default function AdminProductsPage() {
             ))}
           </TableBody>
         </Table>
-        {!isLoading && products?.length === 0 && (
-          <EmptyState icon={Package} title="No products yet" description="Create your first product to manage its plans and downloads." />
+        {isError && (
+          <EmptyState
+            icon={AlertTriangle}
+            title="Couldn't load products"
+            description="Check that the API is running, then try again."
+            action={
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
+                Try again
+              </Button>
+            }
+          />
         )}
+        {!isLoading && !isError && products?.length === 0 &&
+          (all?.length ? (
+            <EmptyState
+              icon={Package}
+              title="No products match these filters"
+              action={
+                <Button variant="outline" size="sm" onClick={list.clear}>
+                  Clear filters
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState icon={Package} title="No products yet" description="Create your first product to manage its plans and downloads." />
+          ))}
       </Card>
     </div>
   );

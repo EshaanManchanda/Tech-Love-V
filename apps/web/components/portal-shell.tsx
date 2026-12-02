@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   Package,
+  ReceiptText,
   ShieldCheck,
   ScrollText,
   Settings,
@@ -57,6 +58,7 @@ const CUSTOMER_NAV: PortalNavItem[] = [
 const ADMIN_NAV: PortalNavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/sales", label: "Sales", icon: IndianRupee },
+  { href: "/admin/payments", label: "Payments", icon: ReceiptText },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/products", label: "Products", icon: Package },

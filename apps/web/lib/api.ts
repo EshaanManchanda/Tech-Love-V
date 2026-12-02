@@ -56,3 +56,17 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
   }
   return res.json();
 }
+
+/** Downloads a file response (e.g. ?format=csv) with the session cookie, keeping the server's filename. */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const res = await fetchWithRefresh(path, { credentials: "include" });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body?.error?.message ?? "Download failed");
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  a.click();
+  URL.revokeObjectURL(url);
+}

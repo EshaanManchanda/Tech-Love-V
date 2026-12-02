@@ -48,7 +48,8 @@ export function createApp() {
   const allowedOrigins = isProd
     ? [process.env.APP_URL ?? "http://localhost:3000"]
     : ["http://localhost:3000", "http://localhost:3001", "http://localhost:3002"];
-  app.use(cors({ origin: allowedOrigins, credentials: true }));
+  // Content-Disposition is exposed so admin CSV downloads keep the server's filename.
+  app.use(cors({ origin: allowedOrigins, credentials: true, exposedHeaders: ["Content-Disposition"] }));
   app.use(pinoHttp({ logger, autoLogging: process.env.NODE_ENV !== "test" }));
 
   // Stripe needs the raw body to verify the signature — must be mounted before express.json().
