@@ -8,9 +8,9 @@
   - Verify: stubbed-fetch tests for the shape, cache, not-found and network error.
 - [x] **A5 `/admin/analytics` page.** Range buttons, KPIs, SVG bar charts, breakdowns, WordPress.org card, CSV export; adds the nav entry and the product `wporg_slug` field.
   - Verify: web build; Docker stack with seeded data; 375, 768 and 1440 px layouts.
-- [ ] **A1 Vercel Web Analytics.** Adds `<Analytics />` to the root layout and a privacy page note.
+- [x] **A1 Vercel Web Analytics.** Adds `<Analytics />` to the root layout and a privacy page note.
   - Verify: web build; the script tag is present in the page.
 
 ## Checkpoint
-- [ ] API tests and web build green; Docker smoke test; test data deleted
+- [x] API tests and web build green; Docker smoke test; test data deleted
 - [ ] Ask before pushing (a push to main deploys the web to Vercel)

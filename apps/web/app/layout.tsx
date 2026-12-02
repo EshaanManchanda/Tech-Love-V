@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Sora } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "sonner";
 import { Providers } from "./providers";
 import { JsonLd } from "@/components/json-ld";
@@ -26,6 +27,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <Toaster richColors position="top-right" />
         </Providers>
+        {/* Cookieless page-view counts, shown in the Vercel dashboard (Project > Analytics). */}
+        <Analytics />
       </body>
     </html>
   );
