@@ -168,3 +168,11 @@ On the VPS, the ZIPs are files on disk. Render's disk is wiped on every deploy, 
 - **Roll back the API:** in Render, open **clp-api**, then **Events**, pick an earlier deploy, then **Rollback**.
 - **Change a secret:** in Render, open **clp-api**, then **Environment**, edit it, then **Save**. Render redeploys automatically.
 - **Run locally with Docker:** `docker compose --profile app up --build` (see `docker-compose.yml`).
+
+## Sales data (Payments)
+`/admin/sales` and `/admin/payments` read the `payments` collection, which the Lemon Squeezy webhook fills.
+- [ ] **Turn on `order_created`** in Lemon Squeezy, under **Settings → Webhooks →** the `tlvapi.techlovev.in` webhook. Leave the other events ticked. Until you do, first purchases aren't recorded; renewals and refunds already are. (Checked 2026-12-02: the live webhook doesn't have it.)
+- [ ] **Import past orders once.** On a machine whose IP is in the Atlas allowlist, in `apps/api` with the production env:
+  1. `npm run backfill:payments`: a dry run that writes nothing. It lists would-add, would-update, unchanged and skipped rows.
+  2. Check that list. Then take an Atlas snapshot. The collection is new, so rolling back means dropping `payments`.
+  3. `npm run backfill:payments -- --apply`. It prints one JSON audit line for each write. Running it again changes nothing, because rows are keyed on the Lemon Squeezy order or invoice id.
