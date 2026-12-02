@@ -16,6 +16,7 @@ import { User } from "../models/User.js";
 import { enqueueEmail } from "../queues/emailQueue.js";
 import { buildAnalyticsReport } from "../services/analyticsReport.js";
 import { audit } from "../services/auditService.js";
+import { fetchWporgStats } from "../services/wporgStats.js";
 import { cookieDomain, hashPassword, signImpersonationToken, signSetPasswordToken } from "../services/authService.js";
 import { generateLicenseKey, todayIsoDate, withEffectiveStatus } from "../services/licenseService.js";
 import { refundAndCancel } from "../services/billingService.js";
@@ -444,6 +445,16 @@ adminRouter.get("/analytics/report", async (req, res) => {
   const parsed = z.object({ days: z.enum(["7", "30", "90"]).default("30") }).safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: { code: "INVALID_INPUT", message: "days must be 7, 30 or 90" } });
   res.json(await buildAnalyticsReport(Number(parsed.data.days)));
+});
+
+// WordPress.org listing stats for every product that has a wporg_slug (cached for an hour).
+adminRouter.get("/analytics/wporg", async (req, res) => {
+  const parsed = z.object({ days: z.enum(["7", "30", "90"]).default("30") }).safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: { code: "INVALID_INPUT", message: "days must be 7, 30 or 90" } });
+  const products = await Product.find({ wporg_slug: { $nin: [null, ""] } }, { slug: 1, wporg_slug: 1 }).sort({ name: 1 }).lean();
+  res.json(
+    await Promise.all(products.map(async (p) => ({ product: p.slug, ...(await fetchWporgStats(p.wporg_slug!, Number(parsed.data.days))) }))),
+  );
 });
 
 adminRouter.get("/coupons", async (_req, res) => {

@@ -305,6 +305,15 @@ export const openApiSpec = {
     "/api/admin/licenses/{id}/disable": { post: { summary: "Suspend a license", tags: ["Admin"], security: [cookieAuth], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "OK" } } } },
     "/api/admin/licenses/{id}/enable": { post: { summary: "Re-activate a license", tags: ["Admin"], security: [cookieAuth], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "OK" } } } },
     "/api/admin/analytics/overview": { get: { summary: "MRR/ARR, plan distribution, license/subscription counts", tags: ["Admin"], security: [cookieAuth], responses: { "200": { description: "OK" } } } },
+    "/api/admin/analytics/wporg": {
+      get: {
+        summary: "WordPress.org active installs, total/daily downloads and rating for products with a wporg_slug (cached 1h; per-product { error } if unavailable)",
+        tags: ["Admin"],
+        security: [cookieAuth],
+        parameters: [{ name: "days", in: "query", schema: { type: "string", enum: ["7", "30", "90"], default: "30" } }],
+        responses: { "200": { description: "OK" }, "400": { description: "days is not 7, 30 or 90" } },
+      },
+    },
     "/api/admin/analytics/report": {
       get: {
         summary: "Daily plugin downloads (site/auto-update), opted-in Free installs and Pro activations, zero-filled, plus version/WP/PHP/integration breakdowns",

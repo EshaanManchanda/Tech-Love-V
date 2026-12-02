@@ -82,6 +82,8 @@ const updateProductSchema = z.object({
   name: z.string().min(1).optional(),
   description: z.string().optional(),
   tagline: z.string().optional(),
+  // "" removes it.
+  wporg_slug: z.union([slugSchema, z.literal("")]).optional(),
 });
 
 adminProductsRouter.patch("/:id", async (req, res) => {
@@ -91,8 +93,10 @@ adminProductsRouter.patch("/:id", async (req, res) => {
   const product = await Product.findById(req.params.id);
   if (!product) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Product not found." } });
 
-  const before = { name: product.name, description: product.description, tagline: product.tagline };
-  Object.assign(product, parsed.data);
+  const before = { name: product.name, description: product.description, tagline: product.tagline, wporg_slug: product.wporg_slug };
+  const { wporg_slug, ...rest } = parsed.data;
+  Object.assign(product, rest);
+  if (wporg_slug !== undefined) product.wporg_slug = wporg_slug || undefined;
   await product.save();
 
   await audit({ actorId: req.user!.id, action: "product.update", resource: "Product", resourceId: product._id.toString(), before, after: parsed.data, ip: req.ip });

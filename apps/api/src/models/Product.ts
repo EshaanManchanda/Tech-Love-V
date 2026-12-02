@@ -21,6 +21,8 @@ export interface ProductDoc {
   slug: string;
   description?: string;
   tagline?: string;
+  /** The Free plugin's WordPress.org slug, if listed there; powers the admin analytics WordPress.org card. */
+  wporg_slug?: string;
   status: "active" | "archived";
   versions: ProductVersion[];
   created_at: Date;
@@ -44,6 +46,7 @@ const productSchema = new Schema<ProductDoc>({
   slug: { type: String, required: true, unique: true },
   description: String,
   tagline: String,
+  wporg_slug: String,
   status: { type: String, enum: ["active", "archived"], default: "active" },
   versions: { type: [productVersionSchema], default: [] },
   created_at: { type: Date, default: Date.now },
