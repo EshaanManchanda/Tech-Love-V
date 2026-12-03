@@ -15,6 +15,7 @@ import { logger } from "./logger.js";
 import { openApiSpec } from "./openapi.js";
 import { adminRouter } from "./routes/admin.js";
 import { adminProductsRouter } from "./routes/adminProducts.js";
+import { adminGstRouter } from "./routes/adminGst.js";
 import { apiKeysRouter } from "./routes/apiKeys.js";
 import { authRouter } from "./routes/auth.js";
 import { billingRouter, checkoutRouter } from "./routes/checkout.js";
@@ -93,6 +94,7 @@ export function createApp() {
   app.use("/api/support", supportRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/admin/products", adminProductsRouter);
+  app.use("/api/admin/gst", adminGstRouter);
 
   // Catches every error forwarded by express-async-errors (or a manual next(err))
   // from any route above — a 500 for the one request, not a crashed process.
