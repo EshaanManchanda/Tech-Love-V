@@ -15,7 +15,7 @@ export function useUser() {
     queryKey: ["me"],
     queryFn: async () => {
       try {
-        return await api<CurrentUser>("/api/auth/me");
+        return await api<CurrentUser | null>("/api/auth/session");
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) return null;
         throw err;

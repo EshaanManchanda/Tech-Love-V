@@ -1,4 +1,4 @@
-import { Router, type Response } from "express";
+import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/auth.js";
 import { User } from "../models/User.js";
@@ -17,11 +17,23 @@ import { enqueueEmail } from "../queues/emailQueue.js";
 
 export const authRouter = Router();
 
-authRouter.get("/me", requireAuth, async (req, res) => {
+async function sendCurrentUser(req: Request, res: Response) {
   const user = await User.findById(req.user!.id).select("-password_hash");
   if (!user) return res.status(401).json({ error: { code: "UNAUTHENTICATED", message: "Login required." } });
   res.json(user);
-});
+}
+
+authRouter.get("/me", requireAuth, sendCurrentUser);
+
+// For the public site's nav: a visitor with no auth cookies is simply logged out (200 null),
+// not an error. With any auth cookie it behaves like /me, so an expired access token still
+// gets a 401 and the client renews the session with the refresh cookie.
+authRouter.get(
+  "/session",
+  (req, res, next) => (req.cookies?.access_token || req.cookies?.refresh_token ? next() : res.json(null)),
+  requireAuth,
+  sendCurrentUser,
+);
 
 const isProd = process.env.NODE_ENV === "production";
 
