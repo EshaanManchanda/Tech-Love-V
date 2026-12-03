@@ -37,20 +37,22 @@ Two completely separate trust boundaries share this API:
 
 ## Plugin contract
 
-Verified directly against the plugin's real source
-(`includes/Core/license-manager.php`, `includes/Payment/backend-api.php`,
-`includes/API/payment-endpoints.php`) — not assumptions. Do not change these four routes'
-request/response shape without also checking those files:
+Checked against the plugin source (Certificate Generator Pro: `includes/license-manager.php`,
+`includes/backend-api.php`, `includes/updater.php`. Free: `includes/Admin/usage-optin.php`), 2026-12-03.
+Every route is a server-side PHP `POST` with a JSON body and no auth. Pro reads its base URL from the
+`CG_LICENSE_SERVER` constant, or else the `cg_license_server_url` option (default `https://tlvapi.techlovev.in`).
+Don't change a request or response shape without checking those files.
 
-- `POST /api/payments/activate-remote` — the only route the plugin's
-  `CG_License_Manager::remote_validate()` actually calls, for **both** initial activation
-  and the twice-daily heartbeat cron. Must stay idempotent per `(license_key, site_url)`.
-- `POST /api/payments/deactivate-remote` — always returns `{success:true}`, even for an
-  unknown key, matching the plugin's fire-and-forget expectation.
-- `POST /api/payments/usage` — always `204`, 1s timeout on the plugin side. Never let this
-  block or throw in a way that delays the response.
-- `POST /api/payments/verify-license` — defined for parity with `CG_Backend_API::verify_license()`
-  but **not currently called** by the plugin. Don't build new features assuming it's live traffic.
+| Route | Body | Caller | Response the plugin reads |
+|---|---|---|---|
+| `POST /api/payments/activate-remote` | `{license_key, site_url}` | License tab "Activate". Takes a seat; idempotent per (key, site) | `valid, status, plan, expiry, message` (+ `limits`) |
+| `POST /api/payments/check-remote` | `{license_key, site_url}` | Heartbeat, twice daily (cron, with an `admin_init` fallback). Never takes a seat | `valid, status, plan, expiry`. **`status: invalid` makes the plugin delete its stored key**; `suspended`/`expired`/`deactivated` downgrade it to Free |
+| `POST /api/payments/update-check` | `{license_key, site_url}` | WordPress update check (`Update URI` header) and the "View details" dialog | `success, version, changelog, package`. `package` only for an active license on an activated site |
+| `GET /api/payments/download?token=` | — | The `package` URL. A signed token, never the key | ZIP, or 403 once the license or the activation is gone |
+| `POST /api/payments/deactivate-remote` | `{license_key, site_url}` | License tab "Deactivate". Always `{success:true}` | — |
+| `POST /api/sites/ping` | site facts (see `routes/sites.ts`) | **Free** plugin, opt-in only: activation, weekly, opt-out. Endpoint filter: `certificate_generator_usage_endpoint` | — |
+| `POST /api/payments/usage` | `{license_key, site_url, count}` | Fire-and-forget, always `204`. Must never block | — |
+| `POST /api/payments/verify-license` | `{license_key, site_url?}` | Kept for parity; **not called** by current builds | — |
 
 License keys are generated with a plan-scoped prefix (`PRO-XXXX-XXXX-XXXX-XXXX` for Pro,
 `BIZ-XXXX-XXXX-XXXX-XXXX` for Business, `DT-XXXX-XXXX-XXXX-XXXX` for Dynamic Tags) — see

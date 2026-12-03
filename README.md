@@ -57,8 +57,31 @@ Real Mongo, not an in-memory DB — `vitest.config.ts` runs test files serially
 
 ## Pointing a local WordPress install at this API
 
-In wp-admin: Settings → Certificate Generator → License tab → set "License Server URL" to
-`http://localhost:4000`. No plugin code changes needed.
+No plugin code changes are needed. The calls come from PHP on the server, so CORS doesn't apply.
+
+1. Run the API on a free port. On Windows, Local (by Flywheel) holds `127.0.0.1:4000`, so use 4100:
+   `docker compose up -d mongo redis`, then `PORT=4100 npm run dev:api`.
+2. **Pro (licensing, heartbeat, updates):** add this line to the site's `wp-config.php`:
+   `define( 'CG_LICENSE_SERVER', 'http://localhost:4100' );`
+   The License tab's server-URL box is locked unless `CG_LICENSE_LOCAL_KEYS` is set, so use the constant.
+3. **Free (opt-in usage ping):** the endpoint can only be changed through the `certificate_generator_usage_endpoint`
+   filter. Add a must-use plugin, `wp-content/mu-plugins/cg-local-endpoints.php`:
+   ```php
+   <?php
+   if ( 'local' === wp_get_environment_type() ) {
+       add_filter( 'certificate_generator_usage_endpoint', fn() => 'http://localhost:4100/api/sites/ping' );
+   }
+   ```
+4. Issue a key from the **local** admin (`/admin/licenses`) and activate it in the License tab.
+   To get an update offer, upload a Pro ZIP with a higher version under `/admin/products`.
+
+Watch out:
+- **A key that only exists in production will be wiped.** The heartbeat asks the local API, gets
+  `status: invalid`, and the plugin deletes the stored key. Back up the `cg_*` options first
+  (`wp option list --search='cg_*'`), or deactivate the key before you switch servers.
+- If the local API is down, the plugin keeps its plan for 30 days (`OFFLINE_DAYS`), then drops to Free.
+- Don't click "update now" on a test build. It replaces the plugin folder, including any uncommitted work.
+- To go back to production, remove the constant and the mu-plugin, then activate the real key again.
 
 ## Payments
 
