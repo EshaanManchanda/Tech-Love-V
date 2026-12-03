@@ -18,6 +18,8 @@ export function useUser() {
         return await api<CurrentUser | null>("/api/auth/session");
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) return null;
+        // ponytail: an API deployed before /session existed answers 404; ask /me instead. Drop once the API is redeployed.
+        if (err instanceof ApiError && err.status === 404) return api<CurrentUser>("/api/auth/me").catch(() => null);
         throw err;
       }
     },
