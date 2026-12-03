@@ -71,7 +71,10 @@ export default function PrivacyPage() {
           <strong>Resend</strong> sends our transactional emails.
         </li>
         <li>
-          <strong>Vercel</strong> hosts this website; our API and database run on a virtual server rented from Hostinger. It also counts visits
+          <strong>Hostinger</strong> runs our API on a virtual server we rent, and <strong>MongoDB Atlas</strong> stores our database.
+        </li>
+        <li>
+          <strong>Vercel</strong> hosts this website. It also counts visits
           with Vercel Web Analytics, which uses no third-party cookies. It records the page, the referring site, your approximate
           location (country and region) and your device and browser type, anonymously: nothing is tied to you or your IP address, and
           it can&apos;t follow you across other sites.
