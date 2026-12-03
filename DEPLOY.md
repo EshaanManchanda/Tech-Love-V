@@ -176,3 +176,11 @@ On the VPS, the ZIPs are files on disk. Render's disk is wiped on every deploy, 
   1. `npm run backfill:payments`: a dry run that writes nothing. It lists would-add, would-update, unchanged and skipped rows.
   2. Check that list. Then take an Atlas snapshot. The collection is new, so rolling back means dropping `payments`.
   3. `npm run backfill:payments -- --apply`. It prints one JSON audit line for each write. Running it again changes nothing, because rows are keyed on the Lemon Squeezy order or invoice id.
+
+## GST (`/admin/gst`)
+Lemon Squeezy is the merchant of record: it sells to your customers and pays the tax on those sales. Your own GST supply is the service you give Lemon Squeezy, a company outside India, which is usually a zero-rated export of services. Confirm that with your CA before you file. This page is a record-keeping tool, not tax advice.
+- **GST details** start blank. Fill in the GSTIN, state, rate and SAC code only from your registration certificate and your CA. Nothing is pre-filled.
+- **Record each payout** when it arrives. Lemon Squeezy has no payouts API, so it's manual. Take the reference and amount from **Settings → Payouts** in Lemon Squeezy, and the INR credited and date from your bank statement or FIRC.
+- **Turnover tracker:** payouts are summed by Indian financial year (April–March) against the registration threshold. The threshold defaults to ₹20 lakh and can be edited, because some states have a lower limit.
+- **Once registered:** file an LUT (form RFD-11) for each financial year and add its ARN under GST details. Give every payout an export invoice number. The **GSTR-1 table 6A CSV** is refused until every payout that month has one.
+- The **calculator** is for future direct billing (Razorpay or Stripe), not for Lemon Squeezy orders. It charges no GST while there's no GSTIN.

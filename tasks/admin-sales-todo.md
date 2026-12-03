@@ -12,3 +12,9 @@
 - [ ] Push to `main`.
 - [ ] Say which plan includes Email automations, so the site can label it.
 - [ ] Replace the share (OG) image: `app/layout.tsx` and the CG schema use `marketing/hero-dashboard.png`, which shows plugin error notices.
+
+## GST (`/admin/gst`, see DEPLOY.md "GST")
+- [x] **G1 GST register, settings, GSTR-1 6A CSV and calculator** (API + admin page, 15 tests).
+- [ ] Owner: confirm with your CA the treatment (export of services), SAC code and rate. Then fill in GST details.
+- [ ] Owner: once registered, file an LUT (RFD-11) every financial year and record its ARN.
+- [ ] Owner: backfill past Lemon Squeezy payouts (Settings → Payouts + bank FIRC) for the current FY.
